@@ -7,6 +7,7 @@ import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 import remix.myplayer.data.db.room.entity.History
+import remix.myplayer.data.db.room.entity.PlayCountRow
 
 
 /**
@@ -46,4 +47,7 @@ interface HistoryDao {
   """
   )
   suspend fun clear()
+
+  @Query("SELECT audio_id, play_count FROM History")
+  suspend fun selectPlayCounts(): List<PlayCountRow>
 }

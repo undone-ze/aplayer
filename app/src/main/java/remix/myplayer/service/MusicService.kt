@@ -46,6 +46,9 @@ import remix.myplayer.data.prefs.SettingPrefs.Companion.LOCKSCREEN_SYSTEM
 import remix.myplayer.data.prefs.SettingPrefs.Companion.MODE_LOOP
 import remix.myplayer.data.prefs.SettingPrefs.Companion.MODE_REPEAT
 import remix.myplayer.data.prefs.SettingPrefs.Companion.MODE_SHUFFLE
+import remix.myplayer.data.prefs.SettingPrefs.Companion.MODE_WEIGHTED
+import remix.myplayer.data.prefs.ManualWeightPrefs
+import remix.myplayer.data.prefs.SettingPrefs.Companion.MODE_WEIGHTED_MANUAL
 import remix.myplayer.data.prefs.SettingPrefs.Companion.OPEN_SOFTWARE
 import remix.myplayer.helper.EQHelper
 import remix.myplayer.helper.LanguageHelper
@@ -68,6 +71,7 @@ import remix.myplayer.service.playback.Playback
 import remix.myplayer.service.playback.ReplayGainController
 import remix.myplayer.service.playback.PlaybackFavoriteState
 import remix.myplayer.service.playback.ProgressManager
+import remix.myplayer.service.playback.WeightedShuffleOrder
 import remix.myplayer.ui.activity.LockScreenActivity
 import remix.myplayer.ui.activity.base.BaseMusicActivity
 import remix.myplayer.ui.activity.base.BaseMusicActivity.Companion.EXTRA_PERMISSION
@@ -160,16 +164,83 @@ class MusicService : BaseService(),
   /**
    * 设置播放模式并更新下一首歌曲
    */
+  /** 加权随机用：audio_id -> 播放次数（进加权模式时从历史表读一次，之后本地累加） */
+  private var weightedCounts: MutableMap<Long, Int>? = null
+
+  /** 本轮加权随机里刚放过的歌曲，短期内降权，避免同一首连播 */
+  private val weightedRecent = ArrayDeque<Long>()
+
   private var playModel: Int
     get() = settingPrefs.playModel
     set(value) {
       Timber.v("修改播放模式: $value")
       settingPrefs.playModel = value
-      playback.setMode(value, settingPrefs.listLoop)
+      applyPlayMode()
       updateMediaSessionQueue()
       pushPlaybackUiState()
       appWidgetUpdater.partiallyUpdateWidget(this)
     }
+
+  private fun isWeightedMode(mode: Int = playModel): Boolean =
+    mode == MODE_WEIGHTED || mode == MODE_WEIGHTED_MANUAL
+
+  /** 统一入口：应用播放模式；加权随机（自动/手动）都需要额外算一遍顺序 */
+  private fun applyPlayMode() {
+    playback.setMode(playModel, settingPrefs.listLoop)
+    if (isWeightedMode()) {
+      refreshWeightedOrder()
+    } else {
+      weightedRecent.clear()
+    }
+  }
+
+  /**
+   * 重新生成加权随机顺序。
+   * 权重 = 播放次数（对数压缩） * 近期重复惩罚，与真随机（MODE_SHUFFLE）的
+   * Media3 DefaultShuffleOrder 是两条完全独立的路径，互不覆盖。
+   */
+  private fun refreshWeightedOrder() {
+    val mode = playModel
+    if (!isWeightedMode(mode)) return
+    launch {
+      val songs = playback.playlistSongs()
+      if (songs.size < 2) return@launch
+
+      val weights = if (mode == MODE_WEIGHTED_MANUAL) {
+        // 手动加权：完全按用户设置，不做播放次数加成，也不叠加近期惩罚
+        val manual = ManualWeightPrefs.all(this@MusicService)
+        FloatArray(songs.size) { index ->
+          (manual[songs[index].id] ?: ManualWeightPrefs.DEFAULT_WEIGHT).toFloat()
+        }
+      } else {
+        // 自动加权：播放次数对数压缩，最近放过的降权
+        val counts: MutableMap<Long, Int> = weightedCounts ?: withContext(Dispatchers.IO) {
+          runCatching { historyRepository.playCounts() }.getOrDefault(emptyMap())
+        }.toMutableMap().also { weightedCounts = it }
+
+        FloatArray(songs.size) { index ->
+          val id = songs[index].id
+          val base = WeightedShuffleOrder.weightOf(counts[id] ?: 0)
+          if (weightedRecent.contains(id)) base * RECENT_PLAY_PENALTY else base
+        }
+      }
+      // 手动权重档位是整数（0~8），这里统一缩放进 0.01~100 的合理区间
+      playback.setWeightedOrder(weights)
+    }
+  }
+
+  /** 加权随机下记一笔：播放次数 +1，并压进最近播放队列 */
+  private fun rememberWeightedPlay(song: Song?) {
+    if (playModel != MODE_WEIGHTED || song == null) return
+    val id = song.id
+    val counts = weightedCounts ?: mutableMapOf<Long, Int>().also { weightedCounts = it }
+    counts[id] = (counts[id] ?: 0) + 1
+    weightedRecent.remove(id)
+    weightedRecent.addLast(id)
+    if (weightedRecent.size > RECENT_WEIGHTED_SIZE) {
+      weightedRecent.removeFirst()
+    }
+  }
 
   /**
    * 播放完当前歌曲后是否停止app
@@ -392,7 +463,7 @@ class MusicService : BaseService(),
       }
       // 列表循环
       PrefKeys.Setting.LIST_LOOP -> {
-        playback.setMode(playModel, settingPrefs.listLoop)
+        applyPlayMode()
         pushPlaybackUiState()
       }
     }
@@ -699,6 +770,14 @@ class MusicService : BaseService(),
       updatePlayHistory(song, checkDuplicate = false)
     }
 
+    // 加权随机：记下这一首、并按最新权重重排后面的顺序
+    if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
+      rememberWeightedPlay(song)
+      if (isWeightedMode()) {
+        refreshWeightedOrder()
+      }
+    }
+
     pushPlaybackUiState()
   }
 
@@ -833,7 +912,7 @@ class MusicService : BaseService(),
       onRestore = { songs, index, positionMs ->
         progressManager.switchSource(this, playback, model)
         playback.setPlaylist(songs, index, positionMs)
-        playback.setMode(playModel, settingPrefs.listLoop)
+        applyPlayMode()
         launch { playQueueStore.save(songs) }
         updateMediaSessionQueue()
         lastCommand = Command.PLAY_AT
@@ -1454,7 +1533,7 @@ class MusicService : BaseService(),
       }
       // 改变播放模式
       Command.CHANGE_MODEL -> {
-        playModel = if (playModel == MODE_REPEAT) MODE_LOOP else playModel + 1
+        playModel = if (playModel == MODE_WEIGHTED_MANUAL) MODE_LOOP else playModel + 1
       }
       // 取消或者添加收藏
       Command.LOVE -> {
@@ -1610,7 +1689,7 @@ class MusicService : BaseService(),
           0L
         }
       )
-      playback.setMode(playModel, settingPrefs.listLoop)
+      applyPlayMode()
     }
   }
 
@@ -1687,6 +1766,12 @@ class MusicService : BaseService(),
   }
 
   companion object {
+    /** 加权随机：最近放过的歌降权到原来的 1/5 */
+    const val RECENT_PLAY_PENALTY = 0.2f
+
+    /** 加权随机：记住最近几首，避免原地循环 */
+    const val RECENT_WEIGHTED_SIZE = 5
+
 
     /** 曲末渐弱的最短时长，避免结尾只剩几十毫秒时渐变听不出来 */
     private const val MIN_END_FADE_MS = 150L

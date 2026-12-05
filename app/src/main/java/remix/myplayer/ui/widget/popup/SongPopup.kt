@@ -2,26 +2,43 @@ package remix.myplayer.ui.widget.popup
 
 import android.content.Intent
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import remix.myplayer.R
 import remix.myplayer.data.model.audio.APlayerModel
+import remix.myplayer.data.prefs.ManualWeightPrefs
 import remix.myplayer.data.model.audio.Song
 import remix.myplayer.service.Command
 import remix.myplayer.service.MusicService.Companion.EXTRA_SONG
@@ -35,6 +52,7 @@ import remix.myplayer.ui.nav.openSongLibraryDetail
 import remix.myplayer.ui.theme.LocalTheme
 import remix.myplayer.ui.theme.popupButton
 import remix.myplayer.util.Constants
+import remix.myplayer.ui.nav.MessageNotifier
 import remix.myplayer.util.MusicUtil
 import remix.myplayer.util.Util
 import remix.myplayer.util.ext.clickWithRipple
@@ -89,10 +107,12 @@ private fun SongDropdownMenu(
     add(R.string.song_edit)
 //    add(R.string.set_album_cover)
     add(R.string.collect)
+    add(R.string.weighted_weight_entry)
     add(R.string.share)
     add(R.string.ring)
     add(R.string.delete)
   }
+  var weightSongId by remember { mutableStateOf<Long?>(null) }
   val activity = LocalActivity.current as? BaseActivity
   val settingVM = settingViewModel
   val tagEditVM = tagEditViewModel
@@ -164,6 +184,10 @@ private fun SongDropdownMenu(
               libraryVM.addSongsToPlayList(listOf(song.id), favorite.name)
             }
 
+            R.string.weighted_weight_entry -> {
+              weightSongId = song.id
+            }
+
             R.string.ring -> {
               MusicUtil.setRing(activity, song.id)
             }
@@ -183,4 +207,81 @@ private fun SongDropdownMenu(
     }
   }
 
+  weightSongId?.let { id ->
+    ManualWeightDialog(songId = id, songTitle = song.title) {
+      weightSongId = null
+    }
+  }
+}
+
+/** 手动加权随机的权重选择弹窗：0~8 共六档，0 表示排到最后 */
+@Composable
+fun ManualWeightDialog(
+  songId: Long,
+  songTitle: String,
+  onDismiss: () -> Unit
+) {
+  val context = LocalContext.current
+  var selected by remember(songId) {
+    mutableIntStateOf(ManualWeightPrefs.get(context, songId))
+  }
+  val theme = LocalTheme.current
+
+  AlertDialog(
+    containerColor = theme.dialogBackground,
+    onDismissRequest = onDismiss,
+    title = {
+      Text(
+        text = stringResource(R.string.weighted_weight_title),
+        color = theme.textPrimary
+      )
+    },
+    text = {
+      Column {
+        Text(
+          text = songTitle,
+          color = theme.textSecondary
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+          text = stringResource(R.string.weighted_weight_desc),
+          color = theme.textSecondary
+        )
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          ManualWeightPrefs.LEVELS.forEach { level ->
+            val isSelected = level == selected
+            Box(
+              modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(if (isSelected) theme.primary else Color.Transparent)
+                .clickable { selected = level }
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+              Text(
+                text = level.toString(),
+                color = if (isSelected) theme.primaryReverse else theme.textPrimary
+              )
+            }
+          }
+        }
+      }
+    },
+    confirmButton = {
+      TextButton(
+        onClick = {
+          ManualWeightPrefs.set(context, songId, selected)
+          MessageNotifier.show(R.string.weighted_weight_saved)
+          onDismiss()
+        }
+      ) {
+        Text(stringResource(R.string.confirm), color = theme.primary)
+      }
+    },
+    dismissButton = {
+      TextButton(onClick = onDismiss) {
+        Text(stringResource(R.string.cancel), color = theme.textSecondary)
+      }
+    }
+  )
 }

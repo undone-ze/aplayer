@@ -68,6 +68,7 @@ import remix.myplayer.ui.nav.artistDetailRoute
 import remix.myplayer.ui.nav.openSongLibraryDetail
 import remix.myplayer.ui.theme.LocalTheme
 import remix.myplayer.ui.widget.common.LineSlider
+import remix.myplayer.ui.widget.popup.ManualWeightDialog
 import remix.myplayer.ui.widget.common.TextPrimary
 import remix.myplayer.ui.widget.common.TextSecondary
 import remix.myplayer.util.ext.clickWithRipple
@@ -102,6 +103,7 @@ fun PlayingDropDownMenu(
     if (song.artistDetailRoute() != null) add(R.string.go_to_artist)
     if (song.albumDetailRoute() != null) add(R.string.go_to_album)
     add(R.string.collect)
+    add(R.string.weighted_weight_entry)
     add(R.string.add_to_playlist)
     add(R.string.sleep_timer)
     add(R.string.eq)
@@ -112,6 +114,8 @@ fun PlayingDropDownMenu(
   val activity = LocalActivity.current as? BaseActivity
 
   val timerVM = timerViewModel
+
+  var showWeightDialog by remember { mutableStateOf(false) }
 
   val speedDialogState = rememberDialogState()
   SpeedDialog(speedDialogState, settingState)
@@ -222,6 +226,10 @@ fun PlayingDropDownMenu(
               libraryVM.addSongsToPlayList(listOf(song.id), favorite.name)
             }
 
+            R.string.weighted_weight_entry -> {
+              showWeightDialog = true
+            }
+
             R.string.sleep_timer -> {
               timerVM.showTimerDialog()
             }
@@ -255,6 +263,12 @@ fun PlayingDropDownMenu(
           onDismissRequest()
         }
       )
+    }
+  }
+
+  if (showWeightDialog) {
+    ManualWeightDialog(songId = song.id, songTitle = song.title) {
+      showWeightDialog = false
     }
   }
 }

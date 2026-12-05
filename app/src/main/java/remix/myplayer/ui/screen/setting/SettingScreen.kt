@@ -21,6 +21,7 @@ import remix.myplayer.ui.nav.LocalNavController
 import remix.myplayer.ui.nav.RouteAbout
 import remix.myplayer.ui.nav.RouteVersionRollback
 import remix.myplayer.ui.nav.RouteEq
+import remix.myplayer.ui.nav.RouteWeightedWeight
 import remix.myplayer.ui.nav.RouteSettingDetail
 import remix.myplayer.ui.screen.setting.logic.color.BlackThemeLogic
 import remix.myplayer.ui.screen.setting.logic.color.ColoredNaviBarLogic
@@ -233,6 +234,8 @@ private fun PlayPreferenceItems() {
 
   ListLoopLogic()
 
+  WeightedWeightEntry()
+
   AutoPlayLogic()
 
   DecoderModeLogic()
@@ -275,6 +278,14 @@ private fun CoverPreferenceItems() {
   AutoDownloadLogic()
 
   DownloadSourceLogic()
+}
+
+@Composable
+private fun WeightedWeightEntry() {
+  val nav = LocalNavController.current
+  ArrowPreference(R.string.weighted_weight_entry) {
+    nav.navigate(RouteWeightedWeight)
+  }
 }
 
 @Composable

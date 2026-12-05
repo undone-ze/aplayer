@@ -20,6 +20,16 @@
   <string name="from_aplayer">From APlayer</string>
   <string name="about">About APlayer</string>
   <string name="model_random">Shuffle</string>
+<string name="weighted_weight_saved">Weight saved</string>
+<string name="weighted_weight_no_song">No songs</string>
+<string name="weighted_weight_select_all">Select all</string>
+<string name="weighted_weight_clear_selection">Clear</string>
+<string name="weighted_weight_selected">%1$d selected</string>
+<string name="weighted_weight_desc">Higher weight means more likely to be picked; 0 keeps it at the end. Only used by the manual weighted mode.</string>
+<string name="weighted_weight_title">Weighted shuffle weight</string>
+<string name="weighted_weight_entry">Weighted shuffle weight</string>
+<string name="model_weighted_manual">Weighted (manual)</string>
+    <string name="model_weighted">Weighted (auto)</string>
   <string name="model_repeat">Repeat</string>
   <string name="model_normal">Loop</string>
   <string name="unknown_song">Unknown song</string>

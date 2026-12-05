@@ -20,6 +20,16 @@
   <string name="from_aplayer">Z programu APlayer</string>
   <string name="about">O programie APlayer</string>
   <string name="model_random">Losowo</string>
+<string name="weighted_weight_saved">Waga zapisana</string>
+<string name="weighted_weight_no_song">Brak utworów</string>
+<string name="weighted_weight_select_all">Zaznacz wszystko</string>
+<string name="weighted_weight_clear_selection">Odznacz</string>
+<string name="weighted_weight_selected">Wybrano %1$d</string>
+<string name="weighted_weight_desc">Większa waga = częstsze losowanie; 0 przenosi na koniec. Działa tylko w trybie ręcznym.</string>
+<string name="weighted_weight_title">Waga losowania</string>
+<string name="weighted_weight_entry">Waga losowania</string>
+<string name="model_weighted_manual">Ważone (ręcznie)</string>
+  <string name="model_weighted">Ważone (auto)</string>
   <string name="model_repeat">Powtórz utwór</string>
   <string name="model_normal">Powtórz listę</string>
   <string name="unknown_song">Nieznany utwór</string>

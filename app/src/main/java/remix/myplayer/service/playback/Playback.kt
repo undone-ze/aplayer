@@ -51,8 +51,17 @@ interface Playback {
   /** 替换歌曲 */
   fun replaceSong(song: Song)
 
+  /** 当前播放列表（按索引顺序） */
+  fun playlistSongs(): List<Song>
+
   /** 设置播放模式 */
   fun setMode(mode: Int, listLoop: Boolean)
+
+  /**
+   * 应用加权随机顺序（仅 MODE_WEIGHTED 使用）。
+   * weights 的长度必须与播放列表长度一致，否则忽略。
+   */
+  fun setWeightedOrder(weights: FloatArray)
 
   /** 切换下一首 */
   fun skipToNext()

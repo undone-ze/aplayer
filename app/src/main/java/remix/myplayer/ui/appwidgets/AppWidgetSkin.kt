@@ -53,6 +53,7 @@ enum class AppWidgetSkin(
     return when (MusicStateSource.currentPlaybackUiState.playMode) {
       SettingPrefs.MODE_SHUFFLE -> modeShuffleRes
       SettingPrefs.MODE_REPEAT -> modeRepeatRes
+      SettingPrefs.MODE_WEIGHTED, SettingPrefs.MODE_WEIGHTED_MANUAL -> modeShuffleRes
       else -> modeNormalRes
     }
   }

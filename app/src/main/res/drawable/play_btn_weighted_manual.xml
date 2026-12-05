@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="24dp"
+  android:height="24dp"
+  android:viewportWidth="24.0"
+  android:viewportHeight="24.0">
+  <!-- 加权随机（手动）：与自动版同为三根递增柱条，改为描边以区分 -->
+  <path
+    android:fillColor="#00000000"
+    android:strokeColor="#FFFFFFFF"
+    android:strokeWidth="1.7"
+    android:pathData="M4.6,14.2h3.2v5.4h-3.2z" />
+  <path
+    android:fillColor="#00000000"
+    android:strokeColor="#FFFFFFFF"
+    android:strokeWidth="1.7"
+    android:pathData="M10.4,10.1h3.2v9.5h-3.2z" />
+  <path
+    android:fillColor="#00000000"
+    android:strokeColor="#FFFFFFFF"
+    android:strokeWidth="1.7"
+    android:pathData="M16.2,4.4h3.2v15.2h-3.2z" />
+</vector>

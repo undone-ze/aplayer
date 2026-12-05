@@ -38,6 +38,8 @@ import remix.myplayer.data.prefs.SettingPrefs.Companion.DECODER_MODE_FFMPEG
 import remix.myplayer.data.prefs.SettingPrefs.Companion.MODE_LOOP
 import remix.myplayer.data.prefs.SettingPrefs.Companion.MODE_REPEAT
 import remix.myplayer.data.prefs.SettingPrefs.Companion.MODE_SHUFFLE
+import remix.myplayer.data.prefs.SettingPrefs.Companion.MODE_WEIGHTED
+import remix.myplayer.data.prefs.SettingPrefs.Companion.MODE_WEIGHTED_MANUAL
 import remix.myplayer.service.AudioFocusManager
 import remix.myplayer.service.playback.Playback.PlayerCallback
 import remix.myplayer.service.playback.extractor.ApeExtractorsFactory
@@ -383,10 +385,38 @@ class ExoPlayback(
         player.shuffleModeEnabled = true
       }
 
+      // 加权随机：顺序由 MusicService 按播放次数算好后通过 setWeightedOrder 设置，
+      // 这里只负责打开 shuffle 通道，绝不能套用上面的真随机洗牌。
+      MODE_WEIGHTED, MODE_WEIGHTED_MANUAL -> {
+        player.repeatMode = if (listLoop) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
+        if (!player.shuffleModeEnabled) {
+          player.shuffleModeEnabled = true
+        }
+      }
+
       else -> {
         player.repeatMode = Player.REPEAT_MODE_OFF
         player.shuffleModeEnabled = false
       }
+    }
+  }
+
+  override fun playlistSongs(): List<Song> {
+    val timeline = player.currentTimeline
+    if (timeline.isEmpty) return emptyList()
+    val window = Timeline.Window()
+    return (0 until timeline.windowCount).mapNotNull { index ->
+      timeline.getWindow(index, window).mediaItem.localConfiguration?.tag as? Song
+    }
+  }
+
+  override fun setWeightedOrder(weights: FloatArray) {
+    checkMainThread()
+    if (weights.isEmpty() || weights.size != player.mediaItemCount) return
+    // 只换顺序、不动播放位置：setShuffleOrder 会保留当前正在播的这首歌
+    player.shuffleOrder = WeightedShuffleOrder(weights)
+    if (!player.shuffleModeEnabled) {
+      player.shuffleModeEnabled = true
     }
   }
 

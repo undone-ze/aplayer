@@ -51,6 +51,8 @@ import remix.myplayer.R
 import remix.myplayer.data.prefs.SettingPrefs.Companion.MODE_LOOP
 import remix.myplayer.data.prefs.SettingPrefs.Companion.MODE_REPEAT
 import remix.myplayer.data.prefs.SettingPrefs.Companion.MODE_SHUFFLE
+import remix.myplayer.data.prefs.SettingPrefs.Companion.MODE_WEIGHTED
+import remix.myplayer.data.prefs.SettingPrefs.Companion.MODE_WEIGHTED_MANUAL
 import remix.myplayer.service.Command
 import remix.myplayer.service.MusicService
 import remix.myplayer.service.MusicService.Companion.EXTRA_POSITION
@@ -72,7 +74,12 @@ import remix.myplayer.viewmodel.playbackViewModel
 private val itemRes = mapOf(
   MODE_LOOP to Pair(R.drawable.play_btn_loop, R.string.model_normal),
   MODE_SHUFFLE to Pair(R.drawable.play_btn_shuffle, R.string.model_random),
-  MODE_REPEAT to Pair(R.drawable.play_btn_loop_one, R.string.model_repeat)
+  MODE_REPEAT to Pair(R.drawable.play_btn_loop_one, R.string.model_repeat),
+  MODE_WEIGHTED to Pair(R.drawable.play_btn_weighted, R.string.model_weighted),
+  MODE_WEIGHTED_MANUAL to Pair(
+    R.drawable.play_btn_weighted_manual,
+    R.string.model_weighted_manual
+  )
 )
 
 @Composable
@@ -96,7 +103,7 @@ internal fun PlayingControl(
     val iconModifier = if (iconSize != null) Modifier.size(iconSize) else Modifier
     ControlButton(
       onClick = {
-        val newMode = if (playMode == MODE_REPEAT) MODE_LOOP else playMode + 1
+        val newMode = if (playMode == MODE_WEIGHTED_MANUAL) MODE_LOOP else playMode + 1
         MessageNotifier.show(itemRes[newMode]!!.second)
         Util.sendCMDLocalBroadcast(Command.CHANGE_MODEL)
       },

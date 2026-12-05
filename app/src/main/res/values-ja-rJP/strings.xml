@@ -19,6 +19,16 @@
     <string name="about">APlayerについて</string>
     <string name="from_aplayer">APlayerから</string>
     <string name="model_random">シャッフル</string>
+<string name="weighted_weight_saved">重みを保存しました</string>
+<string name="weighted_weight_no_song">曲がありません</string>
+<string name="weighted_weight_select_all">すべて選択</string>
+<string name="weighted_weight_clear_selection">選択解除</string>
+<string name="weighted_weight_selected">%1$d 曲選択中</string>
+<string name="weighted_weight_desc">重みが大きいほど選ばれやすくなります。0 は最後尾になります。手動モードのみ有効です。</string>
+<string name="weighted_weight_title">重み設定</string>
+<string name="weighted_weight_entry">重み設定</string>
+<string name="model_weighted_manual">重み付き(手動)</string>
+    <string name="model_weighted">重み付き(自動)</string>
     <string name="model_repeat">リピート</string>
     <string name="model_normal">ループ</string>
     <string name="unknown_song">不明な曲</string>

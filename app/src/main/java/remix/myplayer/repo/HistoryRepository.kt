@@ -17,6 +17,9 @@ interface HistoryRepository {
   suspend fun update(audioId: Long, checkDuplicate: Boolean = true): Int
 
   suspend fun clear()
+
+  /** audio_id -> 播放次数，供加权随机计算权重 */
+  suspend fun playCounts(): Map<Long, Int>
 }
 
 class HistoryRepoImpl @Inject constructor(
@@ -65,4 +68,7 @@ class HistoryRepoImpl @Inject constructor(
   }
 
   override suspend fun clear() = historyDao.clear()
+
+  override suspend fun playCounts(): Map<Long, Int> =
+    historyDao.selectPlayCounts().associate { it.audio_id to it.play_count }
 }

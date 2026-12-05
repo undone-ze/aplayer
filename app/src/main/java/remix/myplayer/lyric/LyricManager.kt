@@ -323,7 +323,15 @@ class LyricManager @Inject constructor(
           onDrag = { _, dx, dy ->
             if (dy.absoluteValue >= touchSlop) {
               dragAccumY += dy
-              updateDesktopPosition(dragStartY + dragAccumY.roundToInt())
+              val want = dragStartY + dragAccumY.roundToInt()
+              val bounds = desktopYBounds()
+              val clamped = want.coerceIn(bounds.first, bounds.last)
+              // 撞到上下边界时把累积量一起收回来：否则手指已经多拖出去一大段，
+              // 往回拖要先"抵消"这段无效距离，表现就是拖到底之后拉不回来。
+              if (clamped != want) {
+                dragAccumY = (clamped - dragStartY).toFloat()
+              }
+              updateDesktopPosition(clamped)
             }
           },
           onDragEnd = { horizontalOffset ->
@@ -332,8 +340,12 @@ class LyricManager @Inject constructor(
             xPosition = horizontalOffset
           },
           onLyricHeight = { height ->
-            if (height > 0) {
+            if (height > 0 && height != lyricContentHeight) {
               lyricContentHeight = height
+              // 歌词换行变高/变矮后重新夹一次位置，避免窗口留在屏幕外
+              desktopLyricView?.let {
+                updateDesktopPosition((it.layoutParams as WindowManager.LayoutParams).y)
+              }
             }
           })
       }
@@ -349,20 +361,27 @@ class LyricManager @Inject constructor(
   private var dragStartY = 0
   private var dragAccumY = 0f
 
+  /**
+   * 纵向可移动范围。
+   * 上边：贴屏幕顶（0）。
+   * 下边：允许把歌词往下拖到只剩 [MIN_VISIBLE_LYRIC_HEIGHT_DP] 的高度还留在屏幕内，
+   * 比"整块必须完整可见"更靠下，但始终留一条能摸到的抓手，
+   * 配合拖动累积量的收敛（见 onDrag），不会出现拖下去拉不回来的情况。
+   */
+  private fun desktopYBounds(): IntRange {
+    val screenHeight = screenHeightPx()
+    val content = lyricContentHeight.takeIf { it > 0 }
+      ?: dpToPx(MIN_VISIBLE_LYRIC_HEIGHT_DP)
+    val minVisible = minOf(content, dpToPx(MIN_VISIBLE_LYRIC_HEIGHT_DP))
+    val maxY = (screenHeight - minVisible).coerceAtLeast(0)
+    return 0..maxY
+  }
+
   private fun updateDesktopPosition(newPos: Int) {
     val params = desktopLyricView?.layoutParams as WindowManager.LayoutParams
-    val screenHeight = screenHeightPx()
-    // 上限按歌词本体算：只要歌词还在屏幕内就行，
-    // 不再被整块窗口（含收起的控制面板/内边距）的高度卡住，
-    // 因此可以一直拖到屏幕最底部。
-    // 只保证歌词本体的最后一行还留在屏幕内，其余都可以到边
-    val contentHeight = lyricContentHeight.takeIf { it > 0 }
-      ?: dpToPx(MIN_VISIBLE_LYRIC_HEIGHT_DP)
-    // 不再留"可以超出屏幕的余量"：一旦歌词被拖到可见区域之外，
-    // 触摸区域也跟着出屏，就再也抓不回来了。
-    // 现在的边界是：最顶端能贴 0，最底端保证歌词整块仍完整可见。
-    val maxY = (screenHeight - contentHeight).coerceAtLeast(0)
-    params.y = newPos.coerceIn(0, maxY)
+    // 边界统一由 desktopYBounds() 决定，见其注释
+    val bounds = desktopYBounds()
+    params.y = newPos.coerceIn(bounds.first, bounds.last)
     windowManager.updateViewLayout(desktopLyricView, params)
   }
 

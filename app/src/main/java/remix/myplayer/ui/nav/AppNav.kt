@@ -45,6 +45,7 @@ import remix.myplayer.ui.dialog.DialogContainer
 import remix.myplayer.ui.screen.AboutScreen
 import remix.myplayer.ui.screen.CustomSortScreen
 import remix.myplayer.ui.screen.EQScreen
+import remix.myplayer.ui.screen.setting.WeightedWeightScreen
 import remix.myplayer.ui.screen.LastAddedScreen
 import remix.myplayer.ui.screen.SearchScreen
 import remix.myplayer.ui.screen.SongChooserScreen
@@ -83,6 +84,7 @@ const val RouteTagEdit = "tag_edit"
 const val RouteCustomCoverCrop = "custom_cover_crop"
 const val RouteTagEditCrop = "tag_edit_crop"
 const val RouteEq = "eq"
+const val RouteWeightedWeight = "weighted_weight"
 const val RouteSupport = "support"
 
 const val RoutePlaying = "playing"
@@ -242,6 +244,10 @@ fun AppNav() {
 
         composable(RouteEq) {
           EQScreen()
+        }
+
+        composable(RouteWeightedWeight) {
+          WeightedWeightScreen()
         }
 
         composable(RouteSupport) {

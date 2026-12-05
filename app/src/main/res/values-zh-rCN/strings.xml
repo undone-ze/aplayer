@@ -19,6 +19,16 @@
   <string name="from_aplayer">来自APlayer播放器</string>
   <string name="about">关于APlayer</string>
   <string name="model_random">随机播放</string>
+<string name="weighted_weight_saved">权重已保存</string>
+<string name="weighted_weight_no_song">没有歌曲</string>
+<string name="weighted_weight_select_all">全选</string>
+<string name="weighted_weight_clear_selection">取消全选</string>
+<string name="weighted_weight_selected">已选 %1$d 首，点档位批量设置</string>
+<string name="weighted_weight_desc">权重越高越容易被抽到；0 表示排到最后。只在“加权随机(手动)”模式下生效。</string>
+<string name="weighted_weight_title">加权随机权重</string>
+<string name="weighted_weight_entry">加权随机权重</string>
+<string name="model_weighted_manual">加权随机(手动)</string>
+    <string name="model_weighted">加权随机(自动)</string>
   <string name="model_repeat">单曲播放</string>
   <string name="model_normal">顺序播放</string>
   <string name="unknown_song">未知歌曲</string>

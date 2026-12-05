@@ -289,6 +289,12 @@ class SettingPrefs @Inject constructor(
     const val MODE_SHUFFLE: Int = 2
     const val MODE_REPEAT: Int = 3
 
+    /** 加权随机（自动）：按播放次数加权，与 MODE_SHUFFLE（真随机）互不干扰 */
+    const val MODE_WEIGHTED: Int = 4
+
+    /** 加权随机（手动）：按用户给每首歌设的权重，与自动加权、真随机三条路径互不覆盖 */
+    const val MODE_WEIGHTED_MANUAL: Int = 5
+
     // 搜索结果点击行为
     const val SEARCH_PLAYBACK_PLAY = 0
     const val SEARCH_PLAYBACK_PLAY_ALL = 1
