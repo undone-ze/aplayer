@@ -1,0 +1,296 @@
+package remix.myplayer.ui.screen
+
+import android.app.DownloadManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import androidx.core.net.toUri
+import remix.myplayer.BuildConfig
+import remix.myplayer.R
+import remix.myplayer.ui.nav.MessageNotifier
+import remix.myplayer.ui.screen.setting.Preference
+import remix.myplayer.ui.theme.LocalTheme
+import remix.myplayer.ui.widget.common.CommonAppBar
+import remix.myplayer.ui.widget.common.TextSecondary
+import timber.log.Timber
+import java.io.File
+
+/**
+ * 版本回退。
+ *
+ * 内置所有历史版本的下载地址，点一下即下载并调起安装器；降级安装由系统弹窗确认，
+ * 因为所有版本同一签名、同一包名（remix.myplayer.debug），歌单/设置/进度都会保留。
+ *
+ * 另外提供「本地安装 APK」，用于链接失效或手机里已经有安装包的场景。
+ */
+private data class RollbackEntry(
+  val versionName: String,
+  val versionCode: Int,
+  val note: String,
+  val url: String,
+)
+
+private val ROLLBACK_ENTRIES = listOf(
+  RollbackEntry(
+    "2.1.11", 21407,
+    "硬解兼容修复（24/32bit PCM）+ 均衡器真正生效 + .lrc 歌词导入",
+    "https://aka.doubaocdn.com/s/vSyHKpl2ef"
+  ),
+  RollbackEntry(
+    "2.1.10", 21406,
+    "软件均衡器（仅 16bit/float）+ .lrc 歌词导入（硬解可能报错）",
+    "https://aka.doubaocdn.com/s/TYc2uhlTQ3"
+  ),
+  RollbackEntry(
+    "2.1.9", 21405,
+    "倍速即时生效、免确认免回滚",
+    "https://aka.doubaocdn.com/s/kQpfaEw6ED"
+  ),
+  RollbackEntry(
+    "2.1.8", 21404,
+    "双轨交叉淡化（切歌重叠）",
+    "https://aka.doubaocdn.com/s/CQfcsAJnsF"
+  ),
+  RollbackEntry(
+    "2.1.7", 21403,
+    "倍速网格 + 渐变增强 + 下一首显示修复 + 歌词 ±0.1s",
+    "https://aka.doubaocdn.com/s/GGakYUhz6I"
+  ),
+  RollbackEntry(
+    "2.1.6", 21402,
+    "渐变强度可调 + 倍速 UI 还原",
+    "https://aka.doubaocdn.com/s/wShJQRN1VM"
+  ),
+  RollbackEntry(
+    "2.1.5", 21401,
+    "渐变修复（不受系统动画缩放影响）",
+    "https://aka.doubaocdn.com/s/RHUyfXU6X8"
+  ),
+  RollbackEntry(
+    "2.1.4", 21400,
+    "切歌渐变（手动+自动）+ 均衡器修复 + 预设",
+    "https://aka.doubaocdn.com/s/vBuJxcWPb3"
+  )
+)
+
+private fun rollbackDir(): File {
+  val dir = File(
+    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+    "APlayer"
+  )
+  if (!dir.exists()) dir.mkdirs()
+  return dir
+}
+
+private fun rollbackFile(entry: RollbackEntry): File {
+  return File(rollbackDir(), "APlayer-${entry.versionName}.apk")
+}
+
+/** 直接调起系统安装器；未授权「安装未知应用」时先跳到授权页 */
+private fun installApk(context: Context, file: File): Boolean {
+  if (!file.exists() || file.length() <= 0L) {
+    Toast.makeText(context, "安装包不存在，请重新下载", Toast.LENGTH_SHORT).show()
+    return false
+  }
+  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+    !context.packageManager.canRequestPackageInstalls()
+  ) {
+    Toast.makeText(context, "请先允许安装未知来源应用，返回后再点一次", Toast.LENGTH_LONG).show()
+    runCatching {
+      context.startActivity(
+        Intent(
+          Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+          "package:${context.packageName}".toUri()
+        )
+      )
+    }
+    return false
+  }
+  return runCatching {
+    val uri = FileProvider.getUriForFile(
+      context,
+      "${context.packageName}.fileprovider",
+      file
+    )
+    val intent = Intent(Intent.ACTION_VIEW).apply {
+      setDataAndType(uri, "application/vnd.android.package-archive")
+      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    context.startActivity(intent)
+    true
+  }.getOrElse {
+    Timber.w(it, "install apk failed")
+    Toast.makeText(context, "无法调起安装器：${it.message}", Toast.LENGTH_LONG).show()
+    false
+  }
+}
+
+@Composable
+fun VersionRollbackScreen() {
+  val context = LocalContext.current
+  val currentCode = BuildConfig.VERSION_CODE
+  val downloadingId = remember { mutableStateOf(-1L) }
+  val pendingFile = remember { mutableStateOf<File?>(null) }
+
+  // 下载完成 → 自动拉起安装器
+  DisposableEffect(Unit) {
+    val receiver = object : BroadcastReceiver() {
+      override fun onReceive(ctx: Context, intent: Intent) {
+        val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+        if (id != downloadingId.value) return
+        downloadingId.value = -1L
+        val file = pendingFile.value ?: return
+        if (file.exists() && file.length() > 0L) {
+          installApk(ctx, file)
+        } else {
+          Toast.makeText(ctx, "下载失败，请改用本地安装", Toast.LENGTH_LONG).show()
+        }
+      }
+    }
+    ContextCompat.registerReceiver(
+      context,
+      receiver,
+      IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+      ContextCompat.RECEIVER_EXPORTED
+    )
+    onDispose {
+      runCatching { context.unregisterReceiver(receiver) }
+    }
+  }
+
+  // 本地选择 APK 安装
+  val localApkLauncher = rememberLauncherForActivityResult(
+    ActivityResultContracts.OpenDocument()
+  ) { uri: Uri? ->
+    if (uri == null) return@rememberLauncherForActivityResult
+    runCatching {
+      val target = File(context.cacheDir, "rollback_local.apk")
+      context.contentResolver.openInputStream(uri)?.use { input ->
+        target.outputStream().use { output -> input.copyTo(output) }
+      }
+      installApk(context, target)
+    }.onFailure {
+      Toast.makeText(context, "读取文件失败：${it.message}", Toast.LENGTH_LONG).show()
+    }
+  }
+
+  Scaffold(
+    contentWindowInsets = WindowInsets.systemBars,
+    topBar = { CommonAppBar(title = "版本回退", actions = emptyList()) },
+    containerColor = LocalTheme.current.mainBackground,
+  ) { contentPadding ->
+    LazyColumn(
+      modifier = Modifier
+        .padding(contentPadding)
+        .fillMaxSize()
+    ) {
+      item {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+          TextSecondary(
+            "当前版本：${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）" +
+              "\n\n点任意历史版本即可下载并安装。所有版本同包名同签名，覆盖安装后歌单、设置、播放进度都会保留。首次使用需允许「安装未知应用」。",
+            fontSize = 13.sp,
+            maxLine = Int.MAX_VALUE
+          )
+        }
+      }
+
+      items(ROLLBACK_ENTRIES) { entry ->
+        val isCurrent = entry.versionCode == currentCode
+        Preference(
+          onClick = click@{
+            if (isCurrent) {
+              Toast.makeText(context, "当前已是该版本", Toast.LENGTH_SHORT).show()
+              return@click
+            }
+            val existing = rollbackFile(entry)
+            if (existing.exists() && existing.length() > 0L) {
+              installApk(context, existing)
+              return@click
+            }
+            runCatching {
+              val request = DownloadManager.Request(entry.url.toUri())
+                .setTitle("APlayer ${entry.versionName}")
+                .setDescription("正在下载历史版本")
+                .setNotificationVisibility(
+                  DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+                )
+                .setDestinationInExternalPublicDir(
+                  Environment.DIRECTORY_DOWNLOADS,
+                  "APlayer/APlayer-${entry.versionName}.apk"
+                )
+                .setMimeType("application/vnd.android.package-archive")
+              val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+              pendingFile.value = rollbackFile(entry)
+              downloadingId.value = dm.enqueue(request)
+              Toast.makeText(context, "开始下载 ${entry.versionName}，完成后自动安装", Toast.LENGTH_SHORT).show()
+            }.onFailure {
+              Toast.makeText(context, "下载失败：${it.message}", Toast.LENGTH_LONG).show()
+            }
+          },
+          title = "v${entry.versionName}" + if (isCurrent) "（当前版本）" else "",
+          content = entry.note,
+          trailing = {
+            Icon(
+              painter = painterResource(R.drawable.ic_navigate_next_white_24dp),
+              contentDescription = null,
+              tint = LocalTheme.current.secondary
+            )
+          }
+        )
+      }
+
+      item {
+        Preference(
+          onClick = {
+            localApkLauncher.launch(
+              arrayOf(
+                "application/vnd.android.package-archive",
+                "application/octet-stream"
+              )
+            )
+          },
+          title = "从本地安装 APK",
+          content = "链接失效或手机里已有安装包时，直接选择文件安装",
+          trailing = {
+            Icon(
+              painter = painterResource(R.drawable.ic_navigate_next_white_24dp),
+              contentDescription = null,
+              tint = LocalTheme.current.secondary
+            )
+          }
+        )
+      }
+    }
+  }
+}
