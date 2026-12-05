@@ -28,6 +28,17 @@
 <string name="weighted_weight_desc">Higher weight means more likely to be picked; 0 keeps it at the end. Only used by the manual weighted mode.</string>
 <string name="weighted_weight_title">Weighted shuffle weight</string>
 <string name="weighted_weight_entry">Weighted shuffle weight</string>
+<string name="weighted_weight_cat_all">All songs</string>
+<string name="weighted_weight_cat_artist">By artist</string>
+<string name="weighted_weight_cat_album">By album</string>
+<string name="weighted_weight_cat_folder">By folder</string>
+<string name="weighted_weight_cat_weight">By weight</string>
+<string name="weighted_weight_search_hint">Search title or artist</string>
+<string name="weighted_weight_group_set">Set group</string>
+<string name="weighted_weight_group_count">%1$d songs</string>
+<string name="weighted_weight_diff_count">%1$d changed</string>
+<string name="weighted_weight_group_weight">Weight %1$d</string>
+<string name="weighted_weight_no_match">No matching songs</string>
 <string name="model_weighted_manual">Weighted (manual)</string>
     <string name="model_weighted">Weighted (auto)</string>
   <string name="model_repeat">Repeat</string>

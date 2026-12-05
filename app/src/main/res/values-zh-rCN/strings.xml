@@ -27,6 +27,17 @@
 <string name="weighted_weight_desc">权重越高越容易被抽到；0 表示排到最后。只在“加权随机(手动)”模式下生效。</string>
 <string name="weighted_weight_title">加权随机权重</string>
 <string name="weighted_weight_entry">加权随机权重</string>
+<string name="weighted_weight_cat_all">全部歌曲</string>
+<string name="weighted_weight_cat_artist">按歌手</string>
+<string name="weighted_weight_cat_album">按专辑</string>
+<string name="weighted_weight_cat_folder">按文件夹</string>
+<string name="weighted_weight_cat_weight">按权重</string>
+<string name="weighted_weight_search_hint">搜索歌名或歌手</string>
+<string name="weighted_weight_group_set">整组设档</string>
+<string name="weighted_weight_group_count">%1$d 首</string>
+<string name="weighted_weight_diff_count">%1$d 首非默认</string>
+<string name="weighted_weight_group_weight">权重 %1$d</string>
+<string name="weighted_weight_no_match">没有匹配的歌曲</string>
 <string name="model_weighted_manual">加权随机(手动)</string>
     <string name="model_weighted">加权随机(自动)</string>
   <string name="model_repeat">单曲播放</string>

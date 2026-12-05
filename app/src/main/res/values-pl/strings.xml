@@ -28,6 +28,17 @@
 <string name="weighted_weight_desc">Większa waga = częstsze losowanie; 0 przenosi na koniec. Działa tylko w trybie ręcznym.</string>
 <string name="weighted_weight_title">Waga losowania</string>
 <string name="weighted_weight_entry">Waga losowania</string>
+<string name="weighted_weight_cat_all">Wszystkie utwory</string>
+<string name="weighted_weight_cat_artist">Według wykonawcy</string>
+<string name="weighted_weight_cat_album">Według albumu</string>
+<string name="weighted_weight_cat_folder">Według folderu</string>
+<string name="weighted_weight_cat_weight">Według wagi</string>
+<string name="weighted_weight_search_hint">Szukaj tytułu lub wykonawcy</string>
+<string name="weighted_weight_group_set">Ustaw grupę</string>
+<string name="weighted_weight_group_count">%1$d utworów</string>
+<string name="weighted_weight_diff_count">%1$d zmienionych</string>
+<string name="weighted_weight_group_weight">Waga %1$d</string>
+<string name="weighted_weight_no_match">Brak pasujących utworów</string>
 <string name="model_weighted_manual">Ważone (ręcznie)</string>
   <string name="model_weighted">Ważone (auto)</string>
   <string name="model_repeat">Powtórz utwór</string>
