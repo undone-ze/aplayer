@@ -3,6 +3,7 @@ package remix.myplayer.lyric
 import android.app.Activity
 import android.app.Service
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.hardware.input.InputManager
@@ -51,6 +52,7 @@ import remix.myplayer.ui.nav.MessageNotifier
 import remix.myplayer.ui.theme.ThemeController
 import remix.myplayer.ui.widget.lyric.DesktopLyricOverlay
 import remix.myplayer.ui.widget.lyric.DesktopLyricUiState
+import remix.myplayer.ui.widget.lyric.WINDOW_VERTICAL_PADDING
 import remix.myplayer.util.Util
 import timber.log.Timber
 import javax.inject.Inject
@@ -115,7 +117,8 @@ class LyricManager @Inject constructor(
     DesktopLyricUiState(
       false,
       desktopLyricPrefs.locked,
-      CurrentNextLyricsLine.SEARCHING
+      CurrentNextLyricsLine.SEARCHING,
+      desktopLyricPrefs.align
     )
   )
   val desktopUiState = _desktopUiState.asStateFlow()
@@ -250,6 +253,13 @@ class LyricManager @Inject constructor(
       ensureDesktopLyric()
     }
 
+  private val desktopLyricPrefListener =
+    SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+      if (key == "align") {
+        _desktopUiState.value = _desktopUiState.value.copy(align = desktopLyricPrefs.align)
+      }
+    }
+
   @UiThread
   private fun createDesktopLyric() {
     check(desktopLyricView == null)
@@ -291,13 +301,11 @@ class LyricManager @Inject constructor(
     }
     overlayOwner = owner
 
+    desktopLyricPrefs.sp.registerOnSharedPreferenceChangeListener(desktopLyricPrefListener)
+
     var yPosition by desktopLyricPrefs.sp.delegate(
       "${DesktopLyricPrefs.Y_POSITION_PREFIX}${context.resources.configuration.orientation}",
       context.resources.displayMetrics.heightPixels shr 1
-    )
-    var xPosition by desktopLyricPrefs.sp.delegate(
-      "${DesktopLyricPrefs.X_POSITION_PREFIX}${context.resources.configuration.orientation}",
-      0
     )
     desktopLyricView = ComposeView(context).apply {
       setViewTreeLifecycleOwner(owner)
@@ -312,7 +320,6 @@ class LyricManager @Inject constructor(
           onLock = {
             isDesktopLyricLocked = !desktopLyricPrefs.locked
           },
-          initialHorizontalOffset = xPosition,
           onDragStart = {
             // 以按下瞬间的窗口位置为基准做"绝对位移"，
             // 不再依赖每次回读 layoutParams.y（部分 ROM 上回读的可能是旧值，
@@ -334,15 +341,23 @@ class LyricManager @Inject constructor(
               updateDesktopPosition(clamped)
             }
           },
-          onDragEnd = { horizontalOffset ->
-            // 保存坐标
+          onDragEnd = {
+            // 只保存纵向位置，横向由对齐方式决定
             yPosition = (layoutParams as WindowManager.LayoutParams).y
-            xPosition = horizontalOffset
           },
           onLyricHeight = { height ->
             if (height > 0 && height != lyricContentHeight) {
               lyricContentHeight = height
               // 歌词换行变高/变矮后重新夹一次位置，避免窗口留在屏幕外
+              desktopLyricView?.let {
+                updateDesktopPosition((it.layoutParams as WindowManager.LayoutParams).y)
+              }
+            }
+          },
+          onWindowHeight = { height ->
+            if (height > 0 && height != windowContentHeight) {
+              windowContentHeight = height
+              // 控制面板展开会让窗口变高：顺手往上收一点，面板才不会掉到屏幕外
               desktopLyricView?.let {
                 updateDesktopPosition((it.layoutParams as WindowManager.LayoutParams).y)
               }
@@ -358,6 +373,9 @@ class LyricManager @Inject constructor(
   /** 歌词本体（不含弹出的控制面板）的高度，用于计算纵向可移动范围 */
   private var lyricContentHeight = 0
 
+  /** 整个悬浮窗内容（含弹出的控制面板）的高度 */
+  private var windowContentHeight = 0
+
   private var dragStartY = 0
   private var dragAccumY = 0f
 
@@ -370,11 +388,21 @@ class LyricManager @Inject constructor(
    */
   private fun desktopYBounds(): IntRange {
     val screenHeight = screenHeightPx()
-    val content = lyricContentHeight.takeIf { it > 0 }
-      ?: dpToPx(MIN_VISIBLE_LYRIC_HEIGHT_DP)
-    val minVisible = minOf(content, dpToPx(MIN_VISIBLE_LYRIC_HEIGHT_DP))
-    val maxY = (screenHeight - minVisible).coerceAtLeast(0)
-    return 0..maxY
+    // 窗口里歌词上方还有一段留白，算边界必须把它扣掉：
+    // 否则 y=0 时歌词其实已经在屏幕顶下方 16dp，拖到底时又有一截留白顶掉了"可见高度"，
+    // 表现就是上边够不到顶、下边比预期更早拖不动。
+    val paddingTop = dpToPx(WINDOW_VERTICAL_PADDING.value.toInt())
+    // 用"窗口内容高度"（歌词 + 可能展开的控制面板）计算下边界：
+    // 拖到底时要求歌词/面板的下沿仍在屏幕内，不再允许留一条只在屏幕外的残渣
+    val content = when {
+      windowContentHeight > 0 -> (windowContentHeight - paddingTop * 2).coerceAtLeast(1)
+      lyricContentHeight > 0 -> lyricContentHeight
+      else -> dpToPx(MIN_VISIBLE_LYRIC_HEIGHT_DP)
+    }
+    // 上界取 -paddingTop：允许歌词本体真正贴到屏幕顶（留白被推出屏幕）
+    // 下界：歌词底边到屏幕底为止，不再压出去
+    val maxY = (screenHeight - paddingTop - content).coerceAtLeast(-paddingTop)
+    return -paddingTop..maxY
   }
 
   private fun updateDesktopPosition(newPos: Int) {
@@ -422,6 +450,8 @@ class LyricManager @Inject constructor(
 
     overlayOwner?.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
     overlayOwner = null
+
+    desktopLyricPrefs.sp.unregisterOnSharedPreferenceChangeListener(desktopLyricPrefListener)
 
     check(desktopLyricView != null)
     windowManager.removeView(desktopLyricView)

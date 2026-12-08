@@ -266,6 +266,10 @@
   <string name="song_sheet">プレイリスト</string>
   <string name="play_failed">再生できません: %s</string>
   <string name="cant_request_audio_focus">オーディオフォーカスが拒否されました</string>
+  <string name="desktop_lyric_align">配置</string>
+  <string name="desktop_lyric_align_left">左揃え</string>
+  <string name="desktop_lyric_align_center">中央揃え</string>
+  <string name="desktop_lyric_align_right">右揃え</string>
   <string name="float_lrc">デスクトップ歌詞</string>
   <string name="closed_desktop_lrc">デスクトップ歌詞は オフ です</string>
   <string name="opened_desktop_lrc">デスクトップ歌詞は オン です</string>

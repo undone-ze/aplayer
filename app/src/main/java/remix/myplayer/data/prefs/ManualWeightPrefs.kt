@@ -12,8 +12,8 @@ import android.content.Context
  */
 object ManualWeightPrefs {
 
-  private const val PREF_NAME = "manual_weighted_shuffle"
-  private const val KEY_WEIGHTS = "song_weights"
+  const val PREF_NAME = "manual_weighted_shuffle"
+  const val KEY = "song_weights"
 
   /** 未单独设置过的歌曲使用这个权重 */
   const val DEFAULT_WEIGHT = 1
@@ -47,7 +47,7 @@ object ManualWeightPrefs {
   }
 
   fun all(context: Context): Map<Long, Int> {
-    val raw = sp(context).getString(KEY_WEIGHTS, null) ?: return emptyMap()
+    val raw = sp(context).getString(KEY, null) ?: return emptyMap()
     if (raw.isEmpty()) return emptyMap()
     val result = HashMap<Long, Int>()
     raw.split(';').forEach { entry ->
@@ -63,9 +63,12 @@ object ManualWeightPrefs {
 
   private fun save(context: Context, map: Map<Long, Int>) {
     val value = map.entries.joinToString(";") { "${it.key}:${it.value}" }
-    sp(context).edit().putString(KEY_WEIGHTS, value).apply()
+    sp(context).edit().putString(KEY, value).apply()
   }
 
   private fun sp(context: Context) =
     context.applicationContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+
+  /** 供需要监听权重变化的组件（如 MusicService）注册监听 */
+  fun prefs(context: Context): android.content.SharedPreferences = sp(context)
 }

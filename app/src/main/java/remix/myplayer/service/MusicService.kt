@@ -170,6 +170,18 @@ class MusicService : BaseService(),
   /** 本轮加权随机里刚放过的歌曲，短期内降权，避免同一首连播 */
   private val weightedRecent = ArrayDeque<Long>()
 
+  /** 本轮加权顺序已经走到第几首：走完一轮才重新抽样，避免每首歌都重排导致"下一首"乱跳 */
+  private var weightedPlayedInCycle = 0
+
+  /** 手动权重的档位改了就地生效，不用切歌/重启 */
+  private val manualWeightListener =
+    SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+      if (key == ManualWeightPrefs.KEY && isWeightedMode()) {
+        weightedPlayedInCycle = 0
+        refreshWeightedOrder()
+      }
+    }
+
   private var playModel: Int
     get() = settingPrefs.playModel
     set(value) {
@@ -188,9 +200,11 @@ class MusicService : BaseService(),
   private fun applyPlayMode() {
     playback.setMode(playModel, settingPrefs.listLoop)
     if (isWeightedMode()) {
+      weightedPlayedInCycle = 0
       refreshWeightedOrder()
     } else {
       weightedRecent.clear()
+      weightedPlayedInCycle = 0
     }
   }
 
@@ -226,6 +240,8 @@ class MusicService : BaseService(),
       }
       // 手动权重档位是整数（0~8），这里统一缩放进 0.01~100 的合理区间
       playback.setWeightedOrder(weights)
+      // 顺序换了，"下一首"就要跟着更新，否则界面还显示旧顺序的第二首
+      pushPlaybackUiState()
     }
   }
 
@@ -473,6 +489,7 @@ class MusicService : BaseService(),
     // 配置变化
     getSharedPreferences(PrefKeys.Setting.NAME, MODE_PRIVATE)
       .registerOnSharedPreferenceChangeListener(this)
+    ManualWeightPrefs.prefs(this).registerOnSharedPreferenceChangeListener(manualWeightListener)
 
     // 通知栏
     settingPrefs.classicNotify
@@ -774,7 +791,14 @@ class MusicService : BaseService(),
     if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
       rememberWeightedPlay(song)
       if (isWeightedMode()) {
-        refreshWeightedOrder()
+        // 以前每切一首就重新抽样：顺序一变，"下一首"显示的和真正播的就对不上。
+        // 现在一整轮用同一份顺序，走完再抽新一轮。
+        weightedPlayedInCycle++
+        val total = playback.playlistSongs().size
+        if (total > 1 && weightedPlayedInCycle >= total) {
+          weightedPlayedInCycle = 0
+          refreshWeightedOrder()
+        }
       }
     }
 
@@ -883,6 +907,7 @@ class MusicService : BaseService(),
 
     getSharedPreferences(PrefKeys.Setting.NAME, MODE_PRIVATE)
       .unregisterOnSharedPreferenceChangeListener(this)
+    ManualWeightPrefs.prefs(this).unregisterOnSharedPreferenceChangeListener(manualWeightListener)
 
     contentResolver.unregisterContentObserver(mediaStoreObserver)
     mediaStoreObserver.close()

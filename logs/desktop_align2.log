@@ -1,0 +1,225 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.5.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+Reusing configuration cache.
+> Task :taglib:preBuild UP-TO-DATE
+> Task :taglib:preReleaseBuild UP-TO-DATE
+> Task :taglib:generateReleaseResources UP-TO-DATE
+> Task :taglib:packageReleaseResources UP-TO-DATE
+> Task :taglib:processReleaseNavigationResources UP-TO-DATE
+> Task :taglib:parseReleaseLocalResources UP-TO-DATE
+> Task :taglib:generateReleaseRFile UP-TO-DATE
+> Task :taglib:compileReleaseKotlin UP-TO-DATE
+> Task :taglib:javaPreCompileRelease UP-TO-DATE
+> Task :taglib:compileReleaseJavaWithJavac NO-SOURCE
+> Task :taglib:bundleLibRuntimeToJarRelease UP-TO-DATE
+> Task :taglib:processReleaseJavaRes UP-TO-DATE
+> Task :taglib:createFullJarRelease UP-TO-DATE
+> Task :app:generateGoogleReleaseFeatureTransitiveDeps UP-TO-DATE
+> Task :feature_smb:generateGoogleReleaseFeatureTransitiveDeps UP-TO-DATE
+> Task :app:checkGoogleBenchmarkReleaseLibraries UP-TO-DATE
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preGoogleBenchmarkReleaseBuild UP-TO-DATE
+> Task :app:configureCMakeRelWithDebInfo[arm64-v8a]
+> Task :app:buildCMakeRelWithDebInfo[arm64-v8a]
+> Task :app:generateNormalReleaseFeatureTransitiveDeps UP-TO-DATE
+> Task :feature_smb:generateNormalReleaseFeatureTransitiveDeps UP-TO-DATE
+> Task :app:checkNormalReleaseLibraries UP-TO-DATE
+> Task :app:preNormalReleaseBuild UP-TO-DATE
+> Task :app:mergeNormalReleaseJniLibFolders UP-TO-DATE
+> Task :taglib:configureCMakeRelWithDebInfo[arm64-v8a]
+> Task :taglib:buildCMakeRelWithDebInfo[arm64-v8a]
+> Task :taglib:mergeReleaseJniLibFolders UP-TO-DATE
+> Task :taglib:mergeReleaseNativeLibs UP-TO-DATE
+> Task :taglib:copyReleaseJniLibsProjectOnly UP-TO-DATE
+> Task :app:mergeNormalReleaseNativeLibs UP-TO-DATE
+> Task :app:stripNormalReleaseDebugSymbols UP-TO-DATE
+> Task :app:extractNormalReleaseNativeSymbolTables UP-TO-DATE
+> Task :feature_smb:preBuild UP-TO-DATE
+> Task :feature_smb:preNormalReleaseBuild UP-TO-DATE
+> Task :feature_smb:mergeNormalReleaseJniLibFolders UP-TO-DATE
+> Task :feature_smb:mergeNormalReleaseNativeLibs NO-SOURCE
+> Task :feature_smb:stripNormalReleaseDebugSymbols NO-SOURCE
+> Task :feature_smb:extractNormalReleaseNativeSymbolTables NO-SOURCE
+> Task :app:mergeNormalReleaseNativeDebugMetadata UP-TO-DATE
+> Task :taglib:mergeReleaseGeneratedProguardFiles UP-TO-DATE
+> Task :taglib:exportReleaseConsumerProguardFiles UP-TO-DATE
+> Task :app:writeNormalReleaseModuleMetadata UP-TO-DATE
+> Task :app:dataBindingMergeDependencyArtifactsNormalRelease UP-TO-DATE
+> Task :app:generateNormalReleaseResources UP-TO-DATE
+> Task :app:mergeNormalReleaseResources UP-TO-DATE
+> Task :app:dataBindingGenBaseClassesNormalRelease UP-TO-DATE
+> Task :app:generateNormalReleaseBuildConfig UP-TO-DATE
+> Task :app:packageNormalReleaseResources UP-TO-DATE
+> Task :app:processNormalReleaseNavigationResources UP-TO-DATE
+> Task :app:parseNormalReleaseLocalResources UP-TO-DATE
+> Task :app:generateNormalReleaseRFile UP-TO-DATE
+> Task :taglib:bundleLibCompileToJarRelease UP-TO-DATE
+> Task :app:kspNormalReleaseKotlin
+> Task :app:compileNormalReleaseKotlin
+w: Argument -module-name is passed multiple times. Only the last value will be used: remix.myplayer
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/data/prefs/PrefsDelegate.kt:17:64 Unchecked cast of 'Set<*> & T (of class PrefsDelegate<T>) & Any' to 'Set<String>'.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/data/prefs/PrefsDelegate.kt:17:80 Unchecked cast of '(Mutable)Set<String!>?' to 'T (of class PrefsDelegate<T>)'.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/data/prefs/PrefsDelegate.kt:18:62 Unchecked cast of 'String?' to 'T (of class PrefsDelegate<T>)'.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/data/prefs/PrefsDelegate.kt:19:56 Unchecked cast of 'Int' to 'T (of class PrefsDelegate<T>)'.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/data/prefs/PrefsDelegate.kt:20:64 Unchecked cast of 'Boolean' to 'T (of class PrefsDelegate<T>)'.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/data/prefs/PrefsDelegate.kt:21:60 Unchecked cast of 'Float' to 'T (of class PrefsDelegate<T>)'.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/data/prefs/PrefsDelegate.kt:22:58 Unchecked cast of 'Long' to 'T (of class PrefsDelegate<T>)'.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/data/prefs/PrefsDelegate.kt:30:56 Unchecked cast of 'Set<*> & T (of class PrefsDelegate<T>) & Any' to 'Set<String>'.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/data/prefs/SettingPrefs.kt:85:39 'var playListDetailSortOrder: String' is deprecated. use getPlayListDetailSortOrder(playlistId) / setPlayListDetailSortOrder(playlistId, order) instead.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/data/prefs/SettingPrefs.kt:90:46 'var playListDetailSortOrder: String' is deprecated. use getPlayListDetailSortOrder(playlistId) / setPlayListDetailSortOrder(playlistId, order) instead.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/helper/LanguageHelper.kt:69:23 Java type mismatch: inferred type is 'Locale?', but 'Locale' was expected.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/helper/LanguageHelper.kt:77:14 'field locale: Locale!' is deprecated. Deprecated in Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/helper/LanguageHelper.kt:78:11 'fun updateConfiguration(p0: Configuration!, p1: DisplayMetrics!): Unit' is deprecated. Deprecated in Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/helper/LanguageHelper.kt:92:12 'field locale: Locale!' is deprecated. Deprecated in Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/helper/LanguageHelper.kt:100:15 'fun updateConfiguration(p0: Configuration!, p1: DisplayMetrics!): Unit' is deprecated. Deprecated in Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/lyric/PartialForegroundColorSpan.kt:18:35 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/misc/log/LogFileWriter.kt:61:43 'val id: Long' is deprecated. Deprecated in Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/misc/update/InAppUpdater.kt:141:79 'field versionCode: Int' is deprecated. Deprecated in Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/repo/AbstractRepository.kt:64:22 'static field TITLE_KEY: String' is deprecated. Deprecated in Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/repo/HistoryRepository.kt:33:8 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/request/kugou/KuGouClient.kt:213:45 'fun create(contentType: MediaType?, content: String): RequestBody' is deprecated. Moved to extension function. Put the 'content' argument first to fix Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/request/netease/NetEaseClient.kt:135:31 'fun create(contentType: MediaType?, content: String): RequestBody' is deprecated. Moved to extension function. Put the 'content' argument first to fix Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/request/netease/NetEaseClient.kt:206:31 'fun create(contentType: MediaType?, content: String): RequestBody' is deprecated. Moved to extension function. Put the 'content' argument first to fix Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/service/MusicService.kt:658:46 'static field FLAG_HANDLES_TRANSPORT_CONTROLS: Int' is deprecated. Deprecated in Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/service/MusicService.kt:658:100 'static field FLAG_HANDLES_MEDIA_BUTTONS: Int' is deprecated. Deprecated in Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/service/MusicService.kt:1443:30 'fun getSerializableExtra(p0: String!): Serializable?' is deprecated. Deprecated in Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/service/MusicService.kt:1444:30 'fun getSerializableExtra(p0: String!): Serializable?' is deprecated. Deprecated in Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/service/MusicService.kt:1577:16 'fun getSerializableExtra(p0: String!): Serializable?' is deprecated. Deprecated in Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/service/MusicService.kt:1601:31 'fun getSerializableExtra(p0: String!): Serializable?' is deprecated. Deprecated in Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/service/MusicServiceRemote.kt:28:46 'val parent: Activity!' is deprecated. Deprecated in Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/ui/activity/ComposeActivity.kt:81:18 'var navigationBarColor: Int' is deprecated. Deprecated in Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/ui/activity/base/BaseActivity.kt:142:16 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/ui/activity/base/BaseActivity.kt:143:11 'fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Unit' is deprecated. This method has been deprecated in favor of using the Activity Result API
+      which brings increased type safety via an {@link ActivityResultContract} and the prebuilt
+      contracts for common intents available in
+      {@link androidx.activity.result.contract.ActivityResultContracts}, provides hooks for
+      testing, and allow receiving results in separate, testable classes independent from your
+      activity. Use
+      {@link #registerForActivityResult(ActivityResultContract, ActivityResultCallback)}
+      with the appropriate {@link ActivityResultContract} and handling the result in the
+      {@link ActivityResultCallback#onActivityResult(Object) callback}.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/ui/activity/base/BaseMusicActivity.kt:176:66 'constructor(): Handler' is deprecated. Deprecated in Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/ui/activity/base/BaseMusicActivity.kt:194:36 'fun getSerializable(p0: String?): Serializable?' is deprecated. Deprecated in Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/ui/activity/base/BaseMusicActivity.kt:195:36 'fun getSerializable(p0: String?): Serializable?' is deprecated. Deprecated in Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/ui/screen/SearchScreen.kt:358:42 'fun rememberPlainTooltipPositionProvider(spacingBetweenTooltipAndAnchor: Dp = ...): PopupPositionProvider' is deprecated. Deprecated in favor of rememberTooltipPositionProvider API.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/ui/screen/home/HomeScreen.kt:218:7 'fun ScrollableTabRow(selectedTabIndex: Int, modifier: Modifier = ..., containerColor: Color = ..., contentColor: Color = ..., edgePadding: Dp = ..., indicator: ComposableFunction1<List<TabPosition>, Unit> = ..., divider: ComposableFunction0<Unit> = ..., tabs: ComposableFunction0<Unit>): Unit' is deprecated. Replaced with PrimaryScrollableTabRow and SecondaryScrollableTabRow tab variants.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/ui/screen/home/HomeScreen.kt:222:33 'fun Modifier.tabIndicatorOffset(currentTabPosition: TabPosition): Modifier' is deprecated. Solely for use alongside deprecated TabRowDefaults.Indicator method. For recommended PrimaryIndicator and SecondaryIndicator methods, please use TabIndicatorScope.tabIndicatorOffset method.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/ui/screen/playing/PlayingLyric.kt:162:32 'fun <T : Parcelable!> getParcelableExtra(p0: String!): T?' is deprecated. Deprecated in Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/ui/screen/setting/logic/playingscreen/PlayingCoverAnimationLogic.kt:66:3 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/ui/screen/setting/logic/playingscreen/PlayingCoverAnimationLogic.kt:67:3 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/ui/widget/app/MultiSelectBar.kt:190:40 'fun rememberPlainTooltipPositionProvider(spacingBetweenTooltipAndAnchor: Dp = ...): PopupPositionProvider' is deprecated. Deprecated in favor of rememberTooltipPositionProvider API.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/util/Util.kt:126:55 'static field VIBRATOR_SERVICE: String' is deprecated. Deprecated in Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/util/Util.kt:127:16 'fun vibrate(p0: Long): Unit' is deprecated. Deprecated in Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/util/Util.kt:257:12 Condition is always 'true'.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/util/Util.kt:291:47 'val activeNetworkInfo: NetworkInfo?' is deprecated. Deprecated in Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/util/Util.kt:293:30 'val isAvailable: Boolean' is deprecated. Deprecated in Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/util/Util.kt:293:57 'val isConnected: Boolean' is deprecated. Deprecated in Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/util/Util.kt:364:79 'val activeNetworkInfo: NetworkInfo?' is deprecated. Deprecated in Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/util/Util.kt:365:51 'val type: Int' is deprecated. Deprecated in Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/util/Util.kt:365:79 'static field TYPE_WIFI: Int' is deprecated. Deprecated in Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/util/Util.kt:383:13 Condition is always 'true'.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/util/Util.kt:465:21 'static field ACTION_INSTALL_PACKAGE: String' is deprecated. Deprecated in Java.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/util/ext/CommonExt.kt:88:13 Java type mismatch: inferred type is 'Array<(out) File!>?', but 'Array<File>' was expected.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/util/ext/CommonExt.kt:109:11 Java type mismatch: inferred type is 'Array<(out) File!>?', but 'Array<File>' was expected.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/viewmodel/PlaybackViewModel.kt:51:8 This declaration is in a preview state and can be changed in a backwards-incompatible manner with a best-effort migration. Its usage should be marked with '@kotlinx.coroutines.FlowPreview' or '@OptIn(kotlinx.coroutines.FlowPreview::class)' if you accept the drawback of relying on preview API
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/viewmodel/settings/SettingViewModel.kt:130:46 'var playListDetailSortOrder: String' is deprecated. use getPlayListDetailSortOrder(playlistId) / setPlayListDetailSortOrder(playlistId, order) instead.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/viewmodel/settings/SortCategory.kt:25:24 'var playListDetailSortOrder: String' is deprecated. use getPlayListDetailSortOrder(playlistId) / setPlayListDetailSortOrder(playlistId, order) instead.
+w: file:///home/user/Doubao/chats/38455520882188546/APlayer/app/src/main/java/remix/myplayer/viewmodel/settings/SortCategory.kt:50:26 'var playListDetailSortOrder: String' is deprecated. use getPlayListDetailSortOrder(playlistId) / setPlayListDetailSortOrder(playlistId, order) instead.
+
+> Task :app:javaPreCompileNormalRelease UP-TO-DATE
+> Task :app:compileNormalReleaseJavaWithJavac
+> Task :app:hiltCollectClassesNormalRelease
+> Task :app:hiltAggregateDepsNormalRelease UP-TO-DATE
+> Task :app:hiltJavaCompileNormalRelease
+> Task :taglib:writeReleaseAarMetadata UP-TO-DATE
+> Task :app:checkNormalReleaseAarMetadata UP-TO-DATE
+> Task :app:mapNormalReleaseSourceSetPaths
+> Task :app:compileNormalReleaseNavigationResources UP-TO-DATE
+> Task :app:createNormalReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksNormalRelease UP-TO-DATE
+> Task :feature_smb:featureNormalReleaseWriter UP-TO-DATE
+> Task :app:generateNormalReleaseFeatureMetadata UP-TO-DATE
+> Task :feature_smb:extractDeepLinksNormalRelease UP-TO-DATE
+> Task :taglib:extractDeepLinksRelease UP-TO-DATE
+> Task :taglib:processReleaseManifest UP-TO-DATE
+> Task :feature_smb:processNormalReleaseMainManifest
+> Task :feature_smb:copyNormalReleaseMergedManifest
+> Task :feature_smb:processApplicationManifestNormalReleaseForBundle
+> Task :feature_smb:processManifestNormalReleaseForFeature
+> Task :app:processNormalReleaseMainManifest
+> Task :app:processNormalReleaseManifest
+> Task :app:processNormalReleaseManifestForPackage
+> Task :taglib:mapReleaseSourceSetPaths UP-TO-DATE
+> Task :taglib:compileReleaseLibraryResources UP-TO-DATE
+warn: removing resource remix.myplayer.debug:string/ignore_mediastore_artwork without required default value.
+warn: removing resource remix.myplayer.debug:string/ignore_mediastore_artwork_tips without required default value.
+warn: removing resource remix.myplayer.debug:string/polish without required default value.
+
+> Task :app:processNormalReleaseResources
+> Task :app:bundleNormalReleaseClassesToCompileJar
+> Task :feature_smb:generateNormalReleaseResources UP-TO-DATE
+> Task :feature_smb:packageNormalReleaseResources UP-TO-DATE
+> Task :feature_smb:processNormalReleaseNavigationResources UP-TO-DATE
+> Task :feature_smb:parseNormalReleaseLocalResources UP-TO-DATE
+> Task :feature_smb:generateNormalReleaseRFile UP-TO-DATE
+> Task :feature_smb:compileNormalReleaseKotlin
+> Task :feature_smb:javaPreCompileNormalRelease UP-TO-DATE
+> Task :feature_smb:compileNormalReleaseJavaWithJavac NO-SOURCE
+> Task :app:convertLinkedResourcesToBinaryNormalRelease
+> Task :feature_smb:checkNormalReleaseAarMetadata UP-TO-DATE
+> Task :feature_smb:mapNormalReleaseSourceSetPaths UP-TO-DATE
+> Task :feature_smb:compileNormalReleaseNavigationResources UP-TO-DATE
+> Task :feature_smb:mergeNormalReleaseResources UP-TO-DATE
+> Task :feature_smb:processNormalReleaseManifestForPackage
+> Task :feature_smb:processNormalReleaseResources
+> Task :feature_smb:mergeNormalReleaseGeneratedProguardFiles UP-TO-DATE
+> Task :feature_smb:exportNormalReleaseConsumerProguardFiles UP-TO-DATE
+> Task :app:checkNormalReleaseDuplicateClasses UP-TO-DATE
+> Task :taglib:prepareReleaseArtProfile UP-TO-DATE
+> Task :app:mergeNormalReleaseArtProfile UP-TO-DATE
+> Task :app:transformNormalReleaseClassesWithAsm
+> Task :app:expandNormalReleaseArtProfileWildcards
+> Task :app:extractProguardFiles UP-TO-DATE
+> Task :app:mergeNormalReleaseClasses
+> Task :app:mergeNormalReleaseGeneratedProguardFiles UP-TO-DATE
+> Task :app:processNormalReleaseJavaRes UP-TO-DATE
+> Task :app:mergeNormalReleaseJavaResource UP-TO-DATE
+> Task :app:mergeNormalReleaseStartupProfile UP-TO-DATE
+> Task :feature_smb:bundleNormalReleaseResources
+> Task :app:bundleNormalReleaseClassesToRuntimeJar
+> Task :feature_smb:mergeNormalReleaseClasses UP-TO-DATE
+> Task :feature_smb:processNormalReleaseJavaRes UP-TO-DATE
+> Task :feature_smb:mergeNormalReleaseJavaResource UP-TO-DATE
+> Task :app:minifyNormalReleaseWithR8
+> Task :app:compileNormalReleaseArtProfile
+> Task :app:copyRoomSchemas NO-SOURCE
+> Task :app:generateNormalReleaseAssets UP-TO-DATE
+> Task :taglib:generateReleaseAssets UP-TO-DATE
+> Task :taglib:mergeReleaseAssets UP-TO-DATE
+> Task :app:mergeNormalReleaseAssets UP-TO-DATE
+> Task :app:compressNormalReleaseAssets UP-TO-DATE
+> Task :app:extractNormalReleaseVersionControlInfo UP-TO-DATE
+> Task :app:convertShrunkResourcesToBinaryNormalRelease
+> Task :app:optimizeNormalReleaseResources
+> Task :app:validateSigningNormalRelease UP-TO-DATE
+> Task :app:writeNormalReleaseAppMetadata UP-TO-DATE
+> Task :app:writeNormalReleaseSigningConfigVersions UP-TO-DATE
+> Task :app:packageNormalRelease
+> Task :app:createNormalReleaseApkListingFileRedirect
+> Task :app:assembleNormalRelease
+
+BUILD SUCCESSFUL in 8m 55s
+115 actionable tasks: 34 executed, 81 up-to-date
+Configuration cache entry reused.

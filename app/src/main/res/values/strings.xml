@@ -284,6 +284,10 @@
   <string name="song_sheet">Playlist</string>
   <string name="play_failed">Unable to play: %s</string>
   <string name="cant_request_audio_focus">Cannot get audio focus</string>
+  <string name="desktop_lyric_align">Alignment</string>
+  <string name="desktop_lyric_align_left">Left</string>
+  <string name="desktop_lyric_align_center">Center</string>
+  <string name="desktop_lyric_align_right">Right</string>
   <string name="float_lrc">Desktop lyric</string>
   <string name="closed_desktop_lrc">Desktop lyric is off</string>
   <string name="opened_desktop_lrc">Desktop lyric is on</string>

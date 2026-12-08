@@ -272,6 +272,10 @@
   <string name="song_sheet">播放清單</string>
   <string name="play_failed">播放失敗: %s</string>
   <string name="cant_request_audio_focus">無法取得音訊焦點</string>
+  <string name="desktop_lyric_align">對齊方式</string>
+  <string name="desktop_lyric_align_left">靠左對齊</string>
+  <string name="desktop_lyric_align_center">置中</string>
+  <string name="desktop_lyric_align_right">靠右對齊</string>
   <string name="float_lrc">浮動歌詞</string>
   <string name="closed_desktop_lrc">已關閉浮動歌詞</string>
   <string name="opened_desktop_lrc">已開啟浮動歌詞</string>

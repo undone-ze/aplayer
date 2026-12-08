@@ -44,32 +44,50 @@ class WeightedShuffleOrder(
 
   override fun getLength(): Int = order.size
 
+  /**
+   * 注意不能在这里绕圈：Media3 的 [androidx.media3.common.Timeline.getNextWindowIndex]
+   * 就是靠这里的 [C.INDEX_UNSET] 判断"本轮放完了"，再由 repeatMode 决定是回第一首还是停。
+   * 之前这里做 (pos + 1) % size 的取模，等于永远有下一首：
+   * 关闭列表循环也停不下来，界面上的"下一首"也永远是错的。
+   */
   override fun getNextIndex(index: Int): Int {
-    if (order.isEmpty()) return C.INDEX_UNSET
     val pos = reverse.getOrNull(index) ?: return C.INDEX_UNSET
-    return order[(pos + 1) % order.size]
+    return if (pos + 1 < order.size) order[pos + 1] else C.INDEX_UNSET
   }
 
   override fun getPreviousIndex(index: Int): Int {
-    if (order.isEmpty()) return C.INDEX_UNSET
     val pos = reverse.getOrNull(index) ?: return C.INDEX_UNSET
-    return order[(pos - 1 + order.size) % order.size]
+    return if (pos > 0) order[pos - 1] else C.INDEX_UNSET
   }
 
   override fun getLastIndex(): Int = if (order.isEmpty()) C.INDEX_UNSET else order.last()
 
   override fun getFirstIndex(): Int = if (order.isEmpty()) C.INDEX_UNSET else order.first()
 
+  /**
+   * 播放列表增删时 Media3 会克隆顺序。这里必须把每首歌原来的权重带过去，
+   * 否则克隆出来的顺序全变成等权，用户手动设的档位就悄悄失效了。
+   */
   override fun cloneAndInsert(insertionIndex: Int, insertionCount: Int): ShuffleOrder {
-    // 播放列表长度变化时直接按新长度重新加权抽样即可，
-    // 旧顺序的局部性不重要，保持实现简单可靠。
     val newWeights = FloatArray(order.size + insertionCount) { defaultWeight() }
+    for (oldIndex in 0 until order.size) {
+      val newIndex = if (oldIndex >= insertionIndex) oldIndex + insertionCount else oldIndex
+      newWeights[newIndex] = weights[oldIndex]
+    }
     return WeightedShuffleOrder(newWeights, random)
   }
 
   override fun cloneAndRemove(indexFrom: Int, indexTo: Int): ShuffleOrder {
-    val removed = (indexTo - indexFrom + 1).coerceAtLeast(0)
-    val newWeights = FloatArray((order.size - removed).coerceAtLeast(0)) { defaultWeight() }
+    val size = order.size
+    val from = indexFrom.coerceIn(0, size)
+    val to = indexTo.coerceIn(from - 1, size - 1)
+    val removable = if (to >= from) to - from + 1 else 0
+    val newWeights = FloatArray(size - removable)
+    var write = 0
+    for (oldIndex in 0 until size) {
+      if (oldIndex in from..to) continue
+      newWeights[write++] = weights[oldIndex]
+    }
     return WeightedShuffleOrder(newWeights, random)
   }
 

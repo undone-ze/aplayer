@@ -275,6 +275,10 @@
   <string name="song_sheet">Playlista</string>
   <string name="play_failed">Nie można odtworzyć: %s</string>
   <string name="cant_request_audio_focus">Nie można uzyskać wyłączności audio (Audio Focus)</string>
+  <string name="desktop_lyric_align">Wyrównanie</string>
+  <string name="desktop_lyric_align_left">Do lewej</string>
+  <string name="desktop_lyric_align_center">Do środka</string>
+  <string name="desktop_lyric_align_right">Do prawej</string>
   <string name="float_lrc">Tekst na pulpicie</string>
   <string name="closed_desktop_lrc">Tekst na pulpicie jest wyłączony</string>
   <string name="opened_desktop_lrc">Tekst na pulpicie jest włączony</string>

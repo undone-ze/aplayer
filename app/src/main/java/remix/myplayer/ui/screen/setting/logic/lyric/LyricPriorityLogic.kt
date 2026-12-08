@@ -1,5 +1,6 @@
 package remix.myplayer.ui.screen.setting.logic.lyric
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,6 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -81,16 +84,22 @@ fun LyricPriorityLogic() {
       ) {
         items(orderList, key = { it }) { lyricOrder ->
           ReorderableItem(reorderableLazyListState, key = lyricOrder) { isDragging ->
+            val rowTheme = LocalTheme.current
             Box(
               modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp),
+                .height(48.dp)
+                .background(
+                  if (isDragging) rowTheme.libraryBackground else Color.Transparent,
+                  RoundedCornerShape(8.dp)
+                ),
               contentAlignment = Alignment.CenterStart
             ) {
               Text(
                 text = stringResource(lyricOrder.stringRes),
                 fontSize = 16.sp,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                color = rowTheme.textPrimary
               )
               Icon(
                 painter = painterResource(R.drawable.ic_drag_handle_24dp),

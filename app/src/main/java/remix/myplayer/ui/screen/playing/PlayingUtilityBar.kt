@@ -48,6 +48,7 @@ import androidx.palette.graphics.Palette
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import remix.myplayer.R
+import remix.myplayer.data.model.audio.Song
 import remix.myplayer.data.prefs.SettingPrefs.Companion.BOTTOM_SHOW_BOTH
 import remix.myplayer.data.prefs.SettingPrefs.Companion.BOTTOM_SHOW_NEXT
 import remix.myplayer.data.prefs.SettingPrefs.Companion.BOTTOM_SHOW_NONE
@@ -117,6 +118,8 @@ internal fun PlayingUtilityBar(
 
 @Composable
 private fun NextSong(musicState: PlaybackUiState, swatchColor: Color, onClick: (() -> Unit)? = null) {
+  // 没有下一首（播到列表/加权顺序末尾且不是列表循环）时整条隐藏，别留个空的“下一首：”
+  if (musicState.nextSong.id == Song.EMPTY_SONG.id) return
   CenterInBox(
     modifier = Modifier
       .padding(horizontal = 36.dp)

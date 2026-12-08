@@ -25,6 +25,7 @@ import remix.myplayer.data.model.audio.Song
 import remix.myplayer.data.model.misc.Library
 import remix.myplayer.data.model.misc.Library.Companion.TAG_SONG
 import remix.myplayer.data.model.misc.LyricOrder
+import remix.myplayer.data.prefs.DesktopLyricPrefs
 import remix.myplayer.data.prefs.LyricPrefs
 import remix.myplayer.data.prefs.SettingPrefs
 import remix.myplayer.helper.ShakeDetector
@@ -55,6 +56,7 @@ class SettingViewModel @Inject constructor(
   private val songRepo: SongRepository,
   val settingPrefs: SettingPrefs,
   val lyricPrefs: LyricPrefs,
+  val desktopLyricPrefs: DesktopLyricPrefs,
   val themeController: ThemeController,
   val lyricManager: LyricManager
 ) : ViewModel() {

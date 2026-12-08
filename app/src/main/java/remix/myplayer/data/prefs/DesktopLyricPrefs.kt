@@ -22,6 +22,9 @@ class DesktopLyricPrefs @Inject constructor(@ApplicationContext context: Context
   var unSungColor by PrefsDelegate(sp, UNSUNG_COLOR, DEFAULT_UNSUNG_COLOR)
   var translationColor by PrefsDelegate(sp, TRANSLATION_COLOR, DEFAULT_TRANSLATION_COLOR)
 
+  /** 歌词文字对齐：0 左 / 1 中 / 2 右 */
+  var align by PrefsDelegate(sp, ALIGN, ALIGN_CENTER)
+
   companion object {
 
     internal const val ELLIPSIS = Typography.ellipsis.toString()
@@ -48,6 +51,11 @@ class DesktopLyricPrefs @Inject constructor(@ApplicationContext context: Context
     private const val SUNG_COLOR: String = "sung_color"
     private const val UNSUNG_COLOR: String = "unsung_color"
     private const val TRANSLATION_COLOR: String = "translation_color"
+    const val ALIGN: String = "align"
+
+    const val ALIGN_LEFT = 0
+    const val ALIGN_CENTER = 1
+    const val ALIGN_RIGHT = 2
 //    const val UNSUNG_COLOR: String = "unsung_color"
 //    const val TRANSLATION_COLOR: String = "translation_color"
   }

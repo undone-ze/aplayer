@@ -281,6 +281,10 @@
   <string name="song_sheet">歌单</string>
   <string name="play_failed">播放失败: %s</string>
   <string name="cant_request_audio_focus">无法获得音频焦点</string>
+  <string name="desktop_lyric_align">对齐方式</string>
+  <string name="desktop_lyric_align_left">左对齐</string>
+  <string name="desktop_lyric_align_center">居中</string>
+  <string name="desktop_lyric_align_right">右对齐</string>
   <string name="float_lrc">桌面歌词</string>
   <string name="closed_desktop_lrc">已关闭桌面歌词</string>
   <string name="opened_desktop_lrc">已开启桌面歌词</string>

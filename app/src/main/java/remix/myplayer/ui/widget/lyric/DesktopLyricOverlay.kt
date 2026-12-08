@@ -1,5 +1,7 @@
 package remix.myplayer.ui.widget.lyric
 
+import android.content.SharedPreferences
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -11,11 +13,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -38,8 +42,10 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
@@ -47,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import remix.myplayer.R
+import remix.myplayer.data.prefs.DesktopLyricPrefs
 import remix.myplayer.data.prefs.DesktopLyricPrefs.Companion.ELLIPSIS
 import remix.myplayer.data.prefs.DesktopLyricPrefs.Companion.HIDE_PANEL_DELAY
 import remix.myplayer.lyric.CurrentNextLyricsLine
@@ -68,11 +75,11 @@ fun DesktopLyricOverlay(
   lyricManager: LyricManager,
   themeController: ThemeController,
   onLock: () -> Unit,
-  initialHorizontalOffset: Int,
   onDragStart: () -> Unit,
   onDrag: (PointerInputChange, Float, Float) -> Unit,
-  onDragEnd: (Int) -> Unit,
-  onLyricHeight: (Int) -> Unit
+  onDragEnd: () -> Unit,
+  onLyricHeight: (Int) -> Unit,
+  onWindowHeight: (Int) -> Unit = {}
 ) {
   val uiState by lyricManager.desktopUiState.collectAsStateWithLifecycle()
 
@@ -108,19 +115,28 @@ fun DesktopLyricOverlay(
   val unSungColor = Color(desktopLyricPrefs.unSungColor)
   val translationColor = Color(desktopLyricPrefs.translationColor)
 
-  // 水平位置：桌面歌词窗口仍是整屏宽（扩大可拖拽区域），
-  // 但歌词本体可以在整屏宽度内自由左右滑动
-  var horizontalOffset by remember { mutableFloatStateOf(initialHorizontalOffset.toFloat()) }
+  // 水平方向不再自由拖动，位置只由"对齐方式"决定（左/中/右）。
+  // 对齐值直接监听 SharedPreferences，设置里改完立刻重排，不依赖上层是否转发了状态。
+  var align by remember { mutableIntStateOf(desktopLyricPrefs.align) }
   var containerWidth by remember { mutableIntStateOf(0) }
-  var contentWidth by remember { mutableIntStateOf(0) }
 
-  // 歌词换行后宽度会变，若之前把它拖到右边，需要重新收回到可用范围内，
-  // 否则长句会把右侧撑出屏幕
-  LaunchedEffect(containerWidth, contentWidth) {
-    val maxOffset = (containerWidth - contentWidth).coerceAtLeast(0)
-    if (horizontalOffset > maxOffset) {
-      horizontalOffset = maxOffset.toFloat()
+  DisposableEffect(desktopLyricPrefs) {
+    val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+      if (key == DesktopLyricPrefs.ALIGN) {
+        align = desktopLyricPrefs.align
+      }
     }
+    desktopLyricPrefs.sp.registerOnSharedPreferenceChangeListener(listener)
+    onDispose { desktopLyricPrefs.sp.unregisterOnSharedPreferenceChangeListener(listener) }
+  }
+
+  val density = LocalDensity.current
+  // 左右各留一点内边距：贴边时阴影和描边不会被裁掉；同时保证长句不会撑满整屏导致对齐看不出差别
+  val sideInsetPx = with(density) { DESKTOP_LYRIC_SIDE_INSET.toPx() }
+  val maxContentWidthDp = if (containerWidth > 0) {
+    with(density) { (containerWidth - sideInsetPx * 2).coerceAtLeast(1f).toDp() }
+  } else {
+    Dp.Infinity
   }
 
   var interactionTrigger by remember { mutableIntStateOf(0) }
@@ -130,9 +146,12 @@ fun DesktopLyricOverlay(
 
   Column(
     modifier = Modifier
-      .padding(16.dp)
+      .padding(vertical = WINDOW_VERTICAL_PADDING)
       .fillMaxWidth()
-      .onSizeChanged { containerWidth = it.width }
+      .onSizeChanged {
+        containerWidth = it.width
+        onWindowHeight(it.height)
+      }
       .background(
         colorResource(
           if (showPanel)
@@ -141,40 +160,6 @@ fun DesktopLyricOverlay(
             R.color.transparent
         )
       )
-      .pointerInput(uiState.locked) {
-        if (uiState.locked) {
-          return@pointerInput
-        }
-        // 上下 + 左右都能拖：整屏宽度都是可拖拽区域，
-        // 歌词本体可以停在屏幕内任意位置，不再只能贴中间上下滑
-        detectDragGestures(
-          onDragStart = {
-            onDragStart()
-          },
-          onDrag = { change, dragAmount ->
-            change.consume()
-            onDrag(change, dragAmount.x, dragAmount.y)
-            // 注意：这里必须在拖动时现算可用空间。
-            // 之前把 maxHorizontalOffset 算在 composable 里，手势协程只在
-            // locked 变化时重建，读到的是布局前的旧值（contentWidth=0），
-            // 于是右侧被放到"歌词中心贴屏幕右缘"位置，左侧却按左缘算，两边不对称。
-            val maxOffset = (containerWidth - contentWidth).coerceAtLeast(0)
-            if (maxOffset > 0) {
-              horizontalOffset = (horizontalOffset + dragAmount.x)
-                .coerceIn(0f, maxOffset.toFloat())
-            } else {
-              horizontalOffset = 0f
-            }
-          },
-          onDragEnd = {
-            onDragEnd(horizontalOffset.roundToInt())
-          }
-        )
-      }
-      .clickableWithoutRipple(enabled = !uiState.locked) {
-        showPanel = !showPanel
-        markInteraction()
-      }
   ) {
     // 关闭按钮
     Image(
@@ -190,14 +175,41 @@ fun DesktopLyricOverlay(
       contentDescription = "DkpClose"
     )
 
-    Box(modifier = Modifier.fillMaxWidth()) {
+    Box(
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(horizontal = DESKTOP_LYRIC_SIDE_INSET)
+        .pointerInput(uiState.locked) {
+          if (uiState.locked) return@pointerInput
+          detectDragGestures(
+            onDragStart = { onDragStart() },
+            onDrag = { change, dragAmount ->
+              change.consume()
+              // 只做上下拖动，左右位移直接丢弃
+              onDrag(change, 0f, dragAmount.y)
+            },
+            onDragEnd = { onDragEnd() }
+          )
+        }
+        .clickableWithoutRipple(enabled = !uiState.locked) {
+          showPanel = !showPanel
+          markInteraction()
+        },
+      contentAlignment = when (align) {
+        DesktopLyricPrefs.ALIGN_LEFT -> Alignment.CenterStart
+        DesktopLyricPrefs.ALIGN_RIGHT -> Alignment.CenterEnd
+        else -> Alignment.Center
+      }
+    ) {
       Column(
         modifier = Modifier
-          .offset { IntOffset(horizontalOffset.roundToInt(), 0) }
-          .onSizeChanged {
-            contentWidth = it.width
-            onLyricHeight(it.height)
-          }
+          .widthIn(max = maxContentWidthDp)
+          .onSizeChanged { onLyricHeight(it.height) },
+        horizontalAlignment = when (align) {
+          DesktopLyricPrefs.ALIGN_LEFT -> Alignment.Start
+          DesktopLyricPrefs.ALIGN_RIGHT -> Alignment.End
+          else -> Alignment.CenterHorizontally
+        }
       ) {
         DesktopLyricLines(
           lyricManager = lyricManager,
@@ -434,8 +446,15 @@ private class DesktopLyricControl(
 data class DesktopLyricUiState(
   val playing: Boolean,
   val locked: Boolean,
-  val currentLyricLine: CurrentNextLyricsLine
+  val currentLyricLine: CurrentNextLyricsLine,
+  val align: Int = DesktopLyricPrefs.ALIGN_CENTER
 )
+
+/** 窗口上下留白：纵向边界计算要和它对齐，否则拖到底时歌词其实已经出屏 */
+val WINDOW_VERTICAL_PADDING = 16.dp
+
+/** 左右内边距：贴边时给阴影留余量，也让长句不会撑满整屏显不出对齐效果 */
+val DESKTOP_LYRIC_SIDE_INSET = 12.dp
 
 private val DESKTOP_LYRIC_FONT_SIZE_RANGE_DEFAULT = 8f..32f
 private val DESKTOP_LYRIC_FONT_SIZE_RANGE_LARGE_SCREEN = 8f..48f
