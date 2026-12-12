@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
-  <external-path name="external_files" path="."/>
+  <!-- getExternalFilesDir 下的日志目录（scoped storage 可写） -->
+  <external-files-path name="external_files" path="."/>
+  <!-- 内部 filesDir 兜底目录 -->
+  <files-path name="internal_files" path="."/>
 </paths>

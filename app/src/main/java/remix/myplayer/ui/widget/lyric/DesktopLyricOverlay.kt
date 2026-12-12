@@ -4,6 +4,8 @@ import android.content.SharedPreferences
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -45,6 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -118,7 +122,6 @@ fun DesktopLyricOverlay(
   // 水平方向不再自由拖动，位置只由"对齐方式"决定（左/中/右）。
   // 对齐值直接监听 SharedPreferences，设置里改完立刻重排，不依赖上层是否转发了状态。
   var align by remember { mutableIntStateOf(desktopLyricPrefs.align) }
-  var containerWidth by remember { mutableIntStateOf(0) }
 
   DisposableEffect(desktopLyricPrefs) {
     val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -130,15 +133,6 @@ fun DesktopLyricOverlay(
     onDispose { desktopLyricPrefs.sp.unregisterOnSharedPreferenceChangeListener(listener) }
   }
 
-  val density = LocalDensity.current
-  // 左右各留一点内边距：贴边时阴影和描边不会被裁掉；同时保证长句不会撑满整屏导致对齐看不出差别
-  val sideInsetPx = with(density) { DESKTOP_LYRIC_SIDE_INSET.toPx() }
-  val maxContentWidthDp = if (containerWidth > 0) {
-    with(density) { (containerWidth - sideInsetPx * 2).coerceAtLeast(1f).toDp() }
-  } else {
-    Dp.Infinity
-  }
-
   var interactionTrigger by remember { mutableIntStateOf(0) }
   fun markInteraction() {
     interactionTrigger++
@@ -148,82 +142,89 @@ fun DesktopLyricOverlay(
     modifier = Modifier
       .padding(vertical = WINDOW_VERTICAL_PADDING)
       .fillMaxWidth()
-      .onSizeChanged {
-        containerWidth = it.width
-        onWindowHeight(it.height)
-      }
-      .background(
-        colorResource(
-          if (showPanel)
-            R.color.desktop_lyrics_window_background
-          else
-            R.color.transparent
-        )
-      )
+      .onSizeChanged { onWindowHeight(it.height) }
   ) {
-    // 关闭按钮
-    Image(
-      modifier = Modifier
-        .clickWithRipple(enabled = showPanel) {
-          lyricManager.setDesktopLyricEnabled(false)
-        }
-        .size(dimensionResource(R.dimen.desktop_lyrics_slider_icon_size))
-        .padding(dimensionResource(R.dimen.desktop_lyrics_slider_icon_padding))
-        .align(Alignment.End)
-        .alpha(if (showPanel) 1f else 0f),
-      painter = painterResource(R.drawable.ic_close_white_24dp),
-      contentDescription = "DkpClose"
-    )
-
+    // 歌词、关闭按钮、控制面板叠在同一块区域：后两者盖在歌词上方，不额外占屏高
     Box(
       modifier = Modifier
         .fillMaxWidth()
         .padding(horizontal = DESKTOP_LYRIC_SIDE_INSET)
-        .pointerInput(uiState.locked) {
-          if (uiState.locked) return@pointerInput
-          detectDragGestures(
-            onDragStart = { onDragStart() },
-            onDrag = { change, dragAmount ->
-              change.consume()
-              // 只做上下拖动，左右位移直接丢弃
-              onDrag(change, 0f, dragAmount.y)
-            },
-            onDragEnd = { onDragEnd() }
+    ) {
+      // 歌词本体（可上下拖动 / 点击唤出面板）
+      Box(
+        modifier = Modifier
+          .fillMaxWidth()
+          .pointerInput(uiState.locked) {
+            if (uiState.locked) return@pointerInput
+            detectDragGestures(
+              onDragStart = { onDragStart() },
+              onDrag = { change, dragAmount ->
+                change.consume()
+                // 只做上下拖动，左右位移直接丢弃
+                onDrag(change, 0f, dragAmount.y)
+              },
+              onDragEnd = { onDragEnd() }
+            )
+          }
+          .clickableWithoutRipple(enabled = !uiState.locked) {
+            showPanel = !showPanel
+            markInteraction()
+          },
+      ) {
+        Column(
+          modifier = Modifier
+            .fillMaxWidth()
+            .onSizeChanged { onLyricHeight(it.height) },
+          horizontalAlignment = Alignment.Start
+        ) {
+          DesktopLyricLines(
+            lyricManager = lyricManager,
+            uiState = uiState,
+            firstLineSize = firstLineSize,
+            secondLineSize = secondLineSize,
+            sungColor = sungColor,
+            unSungColor = unSungColor,
+            translationColor = translationColor,
+            align = align
           )
         }
-        .clickableWithoutRipple(enabled = !uiState.locked) {
-          showPanel = !showPanel
-          markInteraction()
-        },
-      contentAlignment = when (align) {
-        DesktopLyricPrefs.ALIGN_LEFT -> Alignment.CenterStart
-        DesktopLyricPrefs.ALIGN_RIGHT -> Alignment.CenterEnd
-        else -> Alignment.Center
       }
-    ) {
-      Column(
-        modifier = Modifier
-          .widthIn(max = maxContentWidthDp)
-          .onSizeChanged { onLyricHeight(it.height) },
-        horizontalAlignment = when (align) {
-          DesktopLyricPrefs.ALIGN_LEFT -> Alignment.Start
-          DesktopLyricPrefs.ALIGN_RIGHT -> Alignment.End
-          else -> Alignment.CenterHorizontally
-        }
-      ) {
-        DesktopLyricLines(
-          lyricManager = lyricManager,
-          uiState = uiState,
-          firstLineSize = firstLineSize,
-          secondLineSize = secondLineSize,
-          sungColor = sungColor,
-          unSungColor = unSungColor,
-          translationColor = translationColor
-        )
-      }
-    }
 
-    if (showPanel) {
+      // 关闭按钮盖在歌词上方（同层级后置，保证能收到点击），不占额外高度
+      Image(
+        modifier = Modifier
+          .clickWithRipple(enabled = showPanel) {
+            lyricManager.setDesktopLyricEnabled(false)
+          }
+          .size(dimensionResource(R.dimen.desktop_lyrics_slider_icon_size))
+          .padding(dimensionResource(R.dimen.desktop_lyrics_slider_icon_padding))
+          .align(
+            when (align) {
+              DesktopLyricPrefs.ALIGN_LEFT -> Alignment.TopStart
+              DesktopLyricPrefs.ALIGN_RIGHT -> Alignment.TopEnd
+              else -> Alignment.TopCenter
+            }
+          )
+          .alpha(if (showPanel) 1f else 0f),
+        painter = painterResource(R.drawable.ic_close_white_24dp),
+        contentDescription = "DkpClose"
+      )
+
+      // 控制面板：同一层里按对齐贴底覆盖在歌词上，不再另起一行
+      if (showPanel) {
+        val panelAlignment = when (align) {
+          DesktopLyricPrefs.ALIGN_LEFT -> Alignment.BottomStart
+          DesktopLyricPrefs.ALIGN_RIGHT -> Alignment.BottomEnd
+          else -> Alignment.BottomCenter
+        }
+        Column(
+          modifier = Modifier
+            .align(panelAlignment)
+            .width(DESKTOP_LYRIC_PANEL_WIDTH)
+            .clip(RoundedCornerShape(8.dp))
+            .background(colorResource(R.color.desktop_lyrics_window_background))
+            .padding(horizontal = 8.dp, vertical = 6.dp)
+        ) {
       // 控制按钮
       val buttons = resolveControls(
         uiState.playing,
@@ -330,6 +331,8 @@ fun DesktopLyricOverlay(
           }
         }
       }
+        }
+      }
     }
   }
 
@@ -350,7 +353,8 @@ private fun DesktopLyricLines(
   secondLineSize: Float,
   sungColor: Color,
   unSungColor: Color,
-  translationColor: Color
+  translationColor: Color,
+  align: Int = DesktopLyricPrefs.ALIGN_CENTER
 ) {
   val playbackState by MusicStateSource.playbackUiState.collectAsStateWithLifecycle()
   val progressState by MusicStateSource.progressState.collectAsStateWithLifecycle()
@@ -365,12 +369,20 @@ private fun DesktopLyricLines(
   val currentLyric = uiState.currentLyricLine
   val currentLine = currentLyric.currentLine
 
+  val secondLineAlign = when (align) {
+    DesktopLyricPrefs.ALIGN_LEFT -> TextAlign.Left
+    DesktopLyricPrefs.ALIGN_RIGHT -> TextAlign.Right
+    else -> TextAlign.Center
+  }
+
   Column(
-    modifier = Modifier,
-    horizontalAlignment = Alignment.CenterHorizontally,
+    modifier = Modifier.fillMaxWidth(),
+    horizontalAlignment = Alignment.Start,
     verticalArrangement = Arrangement.spacedBy(4.dp)
   ) {
     LyricSingleLine(
+      modifier = Modifier.fillMaxWidth(),
+      align = align,
       sungColor = sungColor,
       unSungColor = unSungColor,
       fontSize = firstLineSize.sp,
@@ -388,6 +400,8 @@ private fun DesktopLyricLines(
 
     val isTranslation = !currentLine?.translation.isNullOrBlank()
     Text(
+      modifier = Modifier.fillMaxWidth(),
+      textAlign = secondLineAlign,
       text = if (isTranslation) {
         currentLine.translation!!
       } else {
@@ -452,6 +466,9 @@ data class DesktopLyricUiState(
 
 /** 窗口上下留白：纵向边界计算要和它对齐，否则拖到底时歌词其实已经出屏 */
 val WINDOW_VERTICAL_PADDING = 16.dp
+
+/** 控制面板宽度：固定一档，五个按钮均分，横屏下也不会拉成一整条 */
+val DESKTOP_LYRIC_PANEL_WIDTH = 300.dp
 
 /** 左右内边距：贴边时给阴影留余量，也让长句不会撑满整屏显不出对齐效果 */
 val DESKTOP_LYRIC_SIDE_INSET = 12.dp

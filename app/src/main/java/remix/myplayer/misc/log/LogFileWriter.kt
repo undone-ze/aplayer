@@ -33,6 +33,16 @@ object LogFileWriter {
       logDir?.mkdirs()
     }
 
+    // 同步写一条启动头，保证目录下立刻就有当天的日志文件，避免用户看到空目录。
+    val bootFile = File(logDir ?: return, fileNameFormat.format(Date()))
+    try {
+      FileWriter(bootFile, true).use {
+        it.append("${logTimeFormat.format(Date())} BOOT LogFileWriter init, dir=${logDir?.absolutePath}\n")
+      }
+    } catch (e: Exception) {
+      Log.e("LogFileWritter", "bootstrap log failed", e)
+    }
+
     scope.launch {
       cleanOldLogs()
       for (entry in logChannel) {
@@ -42,12 +52,28 @@ object LogFileWriter {
   }
 
   fun getLogDir(context: Context): File {
-    val appDataDir = context.externalCacheDir?.parentFile
-    return if (appDataDir != null) {
-      File(appDataDir, LOG_FOLDER_NAME)
-    } else {
-      File(context.getExternalFilesDir(null), LOG_FOLDER_NAME)
+    // 固定优先写应用私有外部目录（files/logs，可被 FileProvider 分享），
+    // 再退到内部私有目录；不再优先写公共下载目录——scoped storage 下
+    // 公共目录直接 File 写入会静默失败，导致日志哪儿都落不下来。
+    val extDir = context.getExternalFilesDir(null)?.let { File(it, LOG_FOLDER_NAME) }
+    val internalDir = File(context.filesDir, LOG_FOLDER_NAME)
+
+    for (candidate in listOf(extDir, internalDir)) {
+      if (candidate == null) continue
+      try {
+        if (!candidate.exists()) candidate.mkdirs()
+        if (candidate.canWrite()) return candidate
+      } catch (_: Exception) {
+      }
     }
+    return internalDir
+  }
+
+  /** 最新一份日志文件，没有则返回 null */
+  fun latestLogFile(context: Context): File? {
+    val dir = getLogDir(context)
+    return dir.listFiles { _, name -> name.endsWith(".log") }
+      ?.maxByOrNull { it.lastModified() }
   }
 
   fun log(priority: Int, tag: String?, message: String, t: Throwable? = null) {

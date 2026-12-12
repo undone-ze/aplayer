@@ -109,6 +109,7 @@ class SettingViewModel @Inject constructor(
       replayGainMissingGainDb = SettingPrefs.normalizeReplayGainGainDb(
         settingPrefs.replayGainMissingGainDb
       ),
+      keepPlayingAfterRemove = settingPrefs.keepPlayingAfterRemove,
     ),
     color = ColorSettings(
       primaryColor = themeController.appTheme.primary,
@@ -207,6 +208,11 @@ class SettingViewModel @Inject constructor(
   fun setDeleteIds(values: Set<String>) {
     settingPrefs.deleteIds = values
     _settingsState.update { it.copy(common = it.common.copy(deleteIds = values)) }
+  }
+
+  fun setKeepPlayingAfterRemove(enabled: Boolean) {
+    settingPrefs.keepPlayingAfterRemove = enabled
+    _settingsState.update { it.copy(play = it.play.copy(keepPlayingAfterRemove = enabled)) }
   }
 
   fun setShake(enabled: Boolean) {

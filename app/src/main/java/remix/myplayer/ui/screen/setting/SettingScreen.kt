@@ -35,8 +35,10 @@ import remix.myplayer.ui.screen.setting.logic.common.ImportPlayListLogic
 import remix.myplayer.ui.screen.setting.logic.common.LanguageLogic
 import remix.myplayer.ui.screen.setting.logic.common.LockScreenLogic
 import remix.myplayer.ui.screen.setting.logic.common.ManualScanLogic
+import remix.myplayer.ui.screen.setting.logic.common.DiagnosticLogLogic
 import remix.myplayer.ui.screen.setting.logic.common.RestoreDeleteLogic
 import remix.myplayer.ui.screen.setting.logic.common.ScanSizeLogic
+import remix.myplayer.ui.screen.setting.logic.common.KeepPlayingLogic
 import remix.myplayer.ui.screen.setting.logic.common.ShakeLogic
 import remix.myplayer.ui.screen.setting.logic.common.ShowDisplayNameLogic
 import remix.myplayer.ui.screen.setting.logic.common.UiFontScaleLogic
@@ -214,10 +216,14 @@ private fun CommonPreferenceItems() {
   ShakeLogic()
 
   ShowDisplayNameLogic()
+
+  DiagnosticLogLogic()
 }
 
 @Composable
 private fun PlayPreferenceItems() {
+  KeepPlayingLogic()
+
   IgnoreAudioFocusLogic()
 
   BreakPointLogic()

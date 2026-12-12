@@ -134,7 +134,19 @@
     <service
       android:exported="true"
       android:foregroundServiceType="mediaPlayback"
+      android:stopWithTask="false"
       android:name=".service.MusicService"/>
+
+    <!-- 划掉最近任务后的一次性兜底 Job，进程被回收时把播放服务叫起来续播 -->
+    <service
+      android:exported="false"
+      android:permission="android.permission.BIND_JOB_SERVICE"
+      android:name=".service.ResumeJobService"/>
+
+    <!-- 闹钟兜底：AlarmManager 唤醒进程后拉起播放服务续播 -->
+    <receiver
+      android:exported="false"
+      android:name=".service.KeepAliveWakeReceiver"/>
 
     <!-- 桌面部件 -->
     <receiver

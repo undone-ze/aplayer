@@ -612,4 +612,9 @@
     <!-- Song menu -->
     <string name="go_to_artist">アーティストを表示</string>
     <string name="go_to_album">アルバムを表示</string>
+  <string name="keep_playing_after_remove">履歴から消しても再生を続ける</string>
+  <string name="keep_playing_after_remove_tip">最近使ったアプリからスワイプしても再生は止まりません。システム設定の強制停止では停止します。</string>
+  <string name="export_diagnostic_log">診断ログを出力</string>
+  <string name="export_diagnostic_log_tip">最新の実行ログを共有して問題を調査します。履歴から消した後に再生が止まった場合は送ってください。</string>
+  <string name="diagnostic_log_empty">診断ログはまだありません。</string>
 </resources>

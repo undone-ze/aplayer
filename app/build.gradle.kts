@@ -44,8 +44,8 @@ android {
         minSdk = 21
         targetSdk = 36
 
-        versionCode = 21435
-        versionName = "2.1.39"
+        versionCode = 21445
+        versionName = "2.1.49"
 
         vectorDrawables.useSupportLibrary = true
 
@@ -114,8 +114,9 @@ android {
         release {
             signingConfig = signingConfigs["releaseConfig"]
             isDebuggable = false
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // 4GB 无 swap 云主机：R8 阶段被内核 OOM 硬杀（无栈、无 java 残留），临时关闭混淆与资源压缩出包
+            isMinifyEnabled = false
+            isShrinkResources = false
             // 与 debug / 上游正式版并存安装
             applicationIdSuffix = ".debug"
             setProguardFiles(

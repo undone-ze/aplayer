@@ -649,4 +649,9 @@
   <string name="go_to_artist">Go to Artist</string>
   <string name="go_to_album">Go to Album</string>
   <string name="version_rollback">Version rollback</string>
+  <string name="keep_playing_after_remove">Keep playing after the app is swiped away</string>
+  <string name="keep_playing_after_remove_tip">Swiping the app off the recents list will not stop playback. Force stopping it in system settings still stops playback.</string>
+  <string name="export_diagnostic_log">Export diagnostic log</string>
+  <string name="export_diagnostic_log_tip">Share the latest run log for troubleshooting. Send it to Doubao if playback stops after swiping away.</string>
+  <string name="diagnostic_log_empty">No diagnostic log available yet.</string>
 </resources>

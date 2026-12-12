@@ -1,0 +1,47 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.5.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+Calculating task graph as configuration cache cannot be reused because file 'app/build.gradle.kts' has changed.
+
+FAILURE: Build completed with 2 failures.
+
+1: Task failed with an exception.
+-----------
+* Where:
+Build file '/home/user/Doubao/chats/38455520882188546/APlayer/build.gradle.kts' line: 2
+
+* What went wrong:
+Error resolving plugin [id: 'com.android.application', version: '9.2.1', apply: false]
+> Could not resolve all dependencies for configuration 'detachedConfiguration1'.
+   > Timeout waiting to lock artifact cache (/home/user/.gradle/caches/modules-2). It is currently in use by another process.
+     Owner PID: 2364
+     Our PID: 1232
+     Owner Operation: 
+     Our operation: 
+     Lock file: /home/user/.gradle/caches/modules-2/modules-2.lock
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+==============================================================================
+
+2: Task failed with an exception.
+-----------
+* What went wrong:
+Timeout waiting to lock artifact cache (/home/user/.gradle/caches/modules-2). It is currently in use by another process.
+Owner PID: 2364
+Our PID: 1232
+Owner Operation: 
+Our operation: 
+Lock file: /home/user/.gradle/caches/modules-2/modules-2.lock
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+==============================================================================
+
+BUILD FAILED in 2m 13s
+Configuration cache entry stored.

@@ -119,8 +119,23 @@ class EqAudioProcessor : BaseAudioProcessor() {
     }
   }
 
+  /** 该段中心频率在奈奎斯特频率以内才可处理（低采样率音源如 22.05k/24k 上的 14k 段无法实现） */
+  private fun isBandActive(band: Int): Boolean =
+    CENTER_FREQS[band].toDouble() < sampleRate * 0.45
+
   private fun computeCoef(band: Int, gainDb: Float) {
     val f0 = CENTER_FREQS[band].toDouble()
+    // 中心频率超过 0.45*sampleRate 时，w0 会绕回/极点跑出单位圆，滤波器自激发，
+    // 听到的就是啸叫、爆音、声音发飘；这类音源（低采样率）直接把该段置为直通。
+    if (!isBandActive(band)) {
+      val c = coef[band]
+      c[0] = 1f
+      c[1] = 0f
+      c[2] = 0f
+      c[3] = 0f
+      c[4] = 0f
+      return
+    }
     val a = 10.0.pow(gainDb.toDouble() / 40.0)
     val w0 = 2.0 * PI * f0 / sampleRate.toDouble()
     val alpha = sin(w0) / (2.0 * Q)
@@ -139,6 +154,9 @@ class EqAudioProcessor : BaseAudioProcessor() {
     c[4] = (a2 / a0).toFloat()
   }
 
+  /** 前级衰减，抵消正向增益带来的削顶：不变增益时是 1.0 */
+  private var preGain = 1f
+
   private fun updateCoefsIfNeeded() {
     for (i in 0 until BAND_COUNT) {
       val target = if (enabled) targetDb[i] else 0f
@@ -148,6 +166,13 @@ class EqAudioProcessor : BaseAudioProcessor() {
       appliedDb[i] = if (abs(target - next) < 0.01f) target else next
       computeCoef(i, appliedDb[i])
     }
+    // 5 段级联的总增益叠加后很容易顶到满量程，硬钳位会产生明显的破音/失真，
+    // 这里按最大正向增益做等量前级衰减，保证处理后的样本仍然落在 ±1 内。
+    var maxPositiveDb = 0f
+    for (i in 0 until BAND_COUNT) {
+      if (isBandActive(i) && appliedDb[i] > maxPositiveDb) maxPositiveDb = appliedDb[i]
+    }
+    preGain = 10.0.pow((-maxPositiveDb / 20.0).toDouble()).toFloat()
   }
 
   private fun isFlat(): Boolean {
@@ -175,14 +200,16 @@ class EqAudioProcessor : BaseAudioProcessor() {
     val ch = channelCount
     while (inputBuffer.remaining() >= frameBytes) {
       for (c in 0 until ch) {
-        var sample = readSample(inputBuffer)
+        var sample = readSample(inputBuffer) * preGain
         for (b in 0 until BAND_COUNT) {
+          if (!isBandActive(b)) continue
           val co = coef[b]
           val x = sample
           val y = co[0] * x + z1[b][c]
           z1[b][c] = co[1] * x - co[3] * y + z2[b][c]
           z2[b][c] = co[2] * x - co[4] * y
-          sample = y.coerceIn(-1f, 1f)
+          // 不再每段硬钳位：只有最后写回时才限幅，避免级联削波造成失真
+          sample = y
         }
         writeSample(output, sample)
       }

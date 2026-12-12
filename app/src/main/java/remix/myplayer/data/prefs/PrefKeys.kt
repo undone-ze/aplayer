@@ -31,6 +31,9 @@ object PrefKeys {
     /** 摇一摇 */
     const val SHAKE = "shake"
 
+    /** 划掉最近任务后继续播放 */
+    const val KEEP_PLAYING = "keep_playing_after_remove"
+
     /** 是否开启桌面歌词 */
     const val DESKTOP_LYRIC_SHOW = "desktop_lyric_show"
 

@@ -631,4 +631,9 @@
   <string name="go_to_artist">查看歌手</string>
   <string name="go_to_album">查看专辑</string>
   <string name="version_rollback">版本回退</string>
+  <string name="keep_playing_after_remove">划掉后台仍继续播放</string>
+  <string name="keep_playing_after_remove_tip">在最近任务里划掉应用不会中断播放；在系统设置里强行停止仍会停止播放。</string>
+  <string name="export_diagnostic_log">导出诊断日志</string>
+  <string name="export_diagnostic_log_tip">分享最新运行日志用于排查；划掉后台后播放中断时，请把它发出来。</string>
+  <string name="diagnostic_log_empty">暂无诊断日志。</string>
 </resources>

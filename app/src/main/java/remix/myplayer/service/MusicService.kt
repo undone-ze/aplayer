@@ -12,7 +12,9 @@ import android.media.AudioManager
 import android.os.Binder
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import android.provider.MediaStore
 import android.support.v4.media.session.MediaSessionCompat
@@ -375,17 +377,103 @@ class MusicService : BaseService(),
 
   override fun onTaskRemoved(rootIntent: Intent) {
     super.onTaskRemoved(rootIntent)
-    Timber.tag(TAG_LIFECYCLE).v("onTaskRemoved")
-//    unInit()
-//    stopSelf()
-//    System.exit(0)
+    Timber.tag(TAG_LIFECYCLE).v("onTaskRemoved, playing: ${playback.isPlaying}, position: ${playback.position}, foreground: ${notify.isForeground}")
+    // 划掉最近任务不中断播放：服务继续跑，通知保留。
+    // 同时记下进度、挂闹钟和 Job 兜底，万一系统把进程回收了还能接着放。
+    val position = playback.position
+    if (settingPrefs.keepPlayingAfterRemove && playback.isPlaying) {
+      PlaybackKeepAlive.markPending(this, position)
+      notify.ensureForeground()
+      updateNotification()
+      // 兜底 1：3s 闹钟唤醒进程后由 Receiver 拉起服务续播（最快的一路）
+      PlaybackKeepAlive.scheduleWakeAlarm(this)
+      // 兜底 2：闹钟没跑成时，JobScheduler 十几秒后再拉起进程续播
+      PlaybackKeepAlive.scheduleResumeJob(this)
+      // 兜底 3：进程还活着但播放被系统中断（部分 ROM 会主动 pause），几秒后自愈
+      val removedAt = System.currentTimeMillis()
+      removeTaskGuard.removeCallbacksAndMessages(null)
+      removeTaskGuard.postDelayed({
+        // 用户在这之后自己按了暂停/切歌就不再抢回控制权
+        val userActed = lastCommandTime > removedAt
+        if (!userActed && !playback.isPlaying && settingPrefs.keepPlayingAfterRemove) {
+          Timber.tag("KeepAlive").v("guard: playback stopped after task removed, resume")
+          resumeAfterTaskRemoved(position, removedAt)
+        }
+      }, 2500)
+    } else {
+      Timber.tag(TAG_LIFECYCLE).v("onTaskRemoved, clear pending (playing false or switch off)")
+      PlaybackKeepAlive.clear(this)
+      PlaybackKeepAlive.cancelResumeJob(this)
+      PlaybackKeepAlive.cancelWakeAlarm(this)
+      removeTaskGuard.removeCallbacksAndMessages(null)
+    }
   }
 
   override fun onDestroy() {
     Timber.tag(TAG_LIFECYCLE).v("onDestroy")
     super.onDestroy()
     stop = true
+    // 正常销毁（退出播放器）时清掉续播标记，避免以后冷启动自己放歌
+    PlaybackKeepAlive.clear(this)
+    PlaybackKeepAlive.cancelResumeJob(this)
+    PlaybackKeepAlive.cancelWakeAlarm(this)
+    removeTaskGuard.removeCallbacksAndMessages(null)
     unInit()
+  }
+
+  private val removeTaskGuard = Handler(Looper.getMainLooper())
+
+  /**
+   * 划掉最近任务之后把播放接回来：等到播放器准备好（队列恢复、prepare 完成）再 seek + play，
+   * 每 0.6s 重试一次、最多 20 次。用户中途自己操作过就立即放弃，不抢控制权。
+   */
+  private fun resumeAfterTaskRemoved(position: Long, baseline: Long) {
+    var attempts = 0
+    var restartedOnce = false
+    val task = object : Runnable {
+      override fun run() {
+        attempts++
+        if (!settingPrefs.keepPlayingAfterRemove) {
+          Timber.tag("KeepAlive").v("resume aborted: switch off")
+          return
+        }
+        if (playback.isPlaying) {
+          Timber.tag("KeepAlive").v("resume done: already playing")
+          return
+        }
+        if (lastCommandTime > baseline) {
+          Timber.tag("KeepAlive").v("resume aborted: user acted")
+          return
+        }
+        if (playback.isPrepared && playback.currentSong?.valid() == true) {
+          try {
+            // 冷启动/被重建后先把音频焦点重新抢回来，避免旧会话残留导致立刻被焦点回调暂停
+            audioFocusManager.requestFocus()
+            seekTo(position)
+            start(crossFade = false, instant = true)
+            Timber.tag("KeepAlive").v("resume attempt $attempts, position: $position")
+            // 出声后 1.5s 还没真正播放，说明管线卡住，重建一次播放管线
+            if (!restartedOnce) {
+              restartedOnce = true
+              removeTaskGuard.postDelayed({
+                if (!playback.isPlaying && lastCommandTime <= baseline) {
+                  Timber.tag("KeepAlive").v("resume stalled, restart pipeline")
+                  playback.restart()
+                }
+              }, 1500)
+            }
+          } catch (e: Exception) {
+            Timber.tag("KeepAlive").w(e, "resume failed")
+          }
+        }
+        if (attempts < 20) {
+          removeTaskGuard.postDelayed(this, 600)
+        } else {
+          Timber.tag("KeepAlive").v("resume give up after $attempts attempts")
+        }
+      }
+    }
+    removeTaskGuard.postDelayed(task, 400)
   }
 
   override fun attachBaseContext(base: Context) {
@@ -423,11 +511,36 @@ class MusicService : BaseService(),
         return@tryLaunch
       }
 
+      // 进程被系统回收后，由兜底闹钟/Job 重新叫起服务：按记录接着播
+      if (action == PlaybackKeepAlive.ACTION_KEEPALIVE_RESUME) {
+        hasPermission = PermissionUtil.hasNecessaryPermission()
+        load()
+        // 尽快把服务挂回前台，避免后台拉起的服务在 5s 内没进前台被系统回收
+        notify.ensureForeground()
+        updateNotification()
+        val pendingPosition = PlaybackKeepAlive.consumePendingPosition(this@MusicService)
+        if (pendingPosition >= 0) {
+          resumeAfterTaskRemoved(pendingPosition, System.currentTimeMillis())
+        }
+        return@tryLaunch
+      }
+
       hasPermission = PermissionUtil.hasNecessaryPermission()
       load()
+      notify.ensureForeground()
       handleStartCommandIntent(commandIntent, action)
+
+      // commandIntent 为 null 说明是系统在进程被回收后把服务重建起来（START_STICKY），
+      // 这时按"划掉后台继续播放"的记录接着放；正常启动一定带 Intent，不会误触。
+      if (commandIntent == null) {
+        val pendingPosition = PlaybackKeepAlive.consumePendingPosition(this@MusicService)
+        if (pendingPosition >= 0) {
+          resumeAfterTaskRemoved(pendingPosition, System.currentTimeMillis())
+        }
+      }
     }
-    return START_NOT_STICKY
+    // 开启"划掉后台继续播放"时用粘性重启：进程被系统回收后会自动重建服务
+    return if (settingPrefs.keepPlayingAfterRemove) START_STICKY else START_NOT_STICKY
   }
 
   override fun onSharedPreferenceChanged(sp: SharedPreferences?, key: String?) {
@@ -679,7 +792,11 @@ class MusicService : BaseService(),
 
   override fun onIsPlayingChanged(isPlaying: Boolean) {
     Timber.v("onIsPlayingChanged: $isPlaying")
-    if (isPlaying) progressManager.activateSource()
+    if (isPlaying) {
+      progressManager.activateSource()
+      // 播放期间确保服务处于前台状态，避免被系统按后台进程清理
+      notify.ensureForeground()
+    }
     progressManager.saveSource(playback)
     stateSource.updatePlaybackUiState(isPlaying = isPlaying)
     pushProgressUiState()
@@ -1740,6 +1857,7 @@ class MusicService : BaseService(),
       return
     }
     if (isPlaying) {
+      Timber.tag("KeepAlive").v("onFocusLost -> pause")
       lastCommand = Command.PLAY_PAUSE
       pause()
     }

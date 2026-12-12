@@ -15,6 +15,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
+import remix.myplayer.data.prefs.DesktopLyricPrefs
 import remix.myplayer.data.prefs.DesktopLyricPrefs.Companion.ELLIPSIS
 import remix.myplayer.lyric.LyricLine
 import remix.myplayer.lyric.PerWordLyricLine
@@ -27,7 +29,9 @@ fun LyricSingleLine(
   fontSize: TextUnit,
   useShadow: Boolean = true,
   progress: Double?,
-  line: LyricLine?
+  line: LyricLine?,
+  modifier: Modifier = Modifier,
+  align: Int = DesktopLyricPrefs.ALIGN_CENTER
 ) {
   val textMeasurer = rememberTextMeasurer()
   val content = (line?.content ?: "").ifBlank { ELLIPSIS }
@@ -47,22 +51,45 @@ fun LyricSingleLine(
   val isPerWord = line is PerWordLyricLine
 
   Layout(
-    modifier = Modifier.drawBehind {
+    modifier = modifier.drawBehind {
       if (content.isEmpty()) return@drawBehind
 
       // 外层整体裁剪，防止越界到父容器
       clipRect(left = 0f, top = 0f, right = size.width, bottom = size.height) {
 
-        val layoutUnsung = textMeasurer.measure(
+        val areaW = size.width.toFloat()
+
+        var unsungStyle = baseStyle.copy(color = unSungColor)
+        var sungStyle = baseStyle.copy(color = sungColor)
+        var layoutUnsung = textMeasurer.measure(
           text = content,
-          style = baseStyle.copy(color = unSungColor),
+          style = unsungStyle,
           maxLines = 1,
           softWrap = false,
           overflow = TextOverflow.Ellipsis
         )
+
+        // 单行歌词不换行：整句比可视宽度长时先整体缩字号（最低 60%），
+        // 让左/中/右对齐都能把整句完整放在屏幕内，而不是被屏幕左右边缘切掉。
+        if (areaW > 0f && fontSize.value > 0f && layoutUnsung.size.width > areaW) {
+          val fit = (areaW / layoutUnsung.size.width.toFloat()).coerceIn(0.6f, 1f)
+          if (fit < 1f) {
+            val fitted = (fontSize.value * fit).sp
+            unsungStyle = unsungStyle.copy(fontSize = fitted)
+            sungStyle = sungStyle.copy(fontSize = fitted)
+            layoutUnsung = textMeasurer.measure(
+              text = content,
+              style = unsungStyle,
+              maxLines = 1,
+              softWrap = false,
+              overflow = TextOverflow.Ellipsis
+            )
+          }
+        }
+
         val layoutSung = textMeasurer.measure(
           text = content,
-          style = baseStyle.copy(color = sungColor),
+          style = sungStyle,
           maxLines = 1,
           softWrap = false,
           overflow = TextOverflow.Ellipsis
@@ -71,7 +98,6 @@ fun LyricSingleLine(
         val textWidth = layoutUnsung.size.width.toFloat()
         val textHeight = layoutUnsung.size.height.toFloat()
         val dy = ((size.height - textHeight) / 2f).coerceAtLeast(0f)
-        val areaW = size.width.toFloat()
 
         if (!isPerWord || progress == null) {
           // 普通歌词：居中或滚动
@@ -79,9 +105,18 @@ fun LyricSingleLine(
           val p = (progress?.toFloat() ?: 0f).coerceIn(0f, 1f)
 
           val dx = if (areaW >= textWidth) {
-            (areaW - textWidth) / 2f
+            when (align) {
+              DesktopLyricPrefs.ALIGN_LEFT -> 0f
+              DesktopLyricPrefs.ALIGN_RIGHT -> areaW - textWidth
+              else -> (areaW - textWidth) / 2f
+            }
           } else {
-            (minDx * p).coerceIn(minDx, 0f)
+            // 整句超宽时只能滚动：左/中对齐从行首滚出，右对齐贴住行尾
+            if (align == DesktopLyricPrefs.ALIGN_RIGHT) {
+              minDx
+            } else {
+              (minDx * p).coerceIn(minDx, 0f)
+            }
           }
           drawText(layoutSung, topLeft = Offset(dx, dy))
         } else {
@@ -105,7 +140,11 @@ fun LyricSingleLine(
           val dx = if (textWidth > areaW) {
             (areaW / 2f - cutX).coerceIn(areaW - textWidth, 0f)
           } else {
-            (areaW - textWidth) / 2f
+            when (align) {
+              DesktopLyricPrefs.ALIGN_LEFT -> 0f
+              DesktopLyricPrefs.ALIGN_RIGHT -> areaW - textWidth
+              else -> (areaW - textWidth) / 2f
+            }
           }
 
           translate(left = dx, top = dy) {

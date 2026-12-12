@@ -218,9 +218,9 @@ class LyricManager @Inject constructor(
 
   @UiThread
   private fun ensureDesktopLyric() {
+    // 暂停时也要保留歌词（之前锁定时暂停会把悬浮窗整个移除，看起来就是"暂停后歌词消失"）
     val shouldShow =
-      isServiceAvailable && isNotifyShowing && isScreenOn && !isAppInForeground && isDesktopLyricEnabled &&
-          (!isDesktopLyricLocked || isPlaying)
+      isServiceAvailable && isNotifyShowing && isScreenOn && !isAppInForeground && isDesktopLyricEnabled
     if (shouldShow != (desktopLyricView != null)) {
       if (shouldShow) {
         createDesktopLyric()
@@ -399,10 +399,10 @@ class LyricManager @Inject constructor(
       lyricContentHeight > 0 -> lyricContentHeight
       else -> dpToPx(MIN_VISIBLE_LYRIC_HEIGHT_DP)
     }
-    // 上界取 -paddingTop：允许歌词本体真正贴到屏幕顶（留白被推出屏幕）
+    // 上界 0：窗口整体留在屏幕内，歌词不会被屏幕顶边切掉（之前允许 -paddingTop，顶部字会被裁）
     // 下界：歌词底边到屏幕底为止，不再压出去
-    val maxY = (screenHeight - paddingTop - content).coerceAtLeast(-paddingTop)
-    return -paddingTop..maxY
+    val maxY = (screenHeight - paddingTop - content).coerceAtLeast(0)
+    return 0..maxY
   }
 
   private fun updateDesktopPosition(newPos: Int) {

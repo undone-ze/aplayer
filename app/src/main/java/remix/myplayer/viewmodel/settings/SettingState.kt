@@ -36,6 +36,7 @@ data class PlaySettings(
   val replayGainPeakProtection: Boolean,
   val replayGainPreampDb: Float,
   val replayGainMissingGainDb: Float,
+  val keepPlayingAfterRemove: Boolean,
 )
 
 @Stable

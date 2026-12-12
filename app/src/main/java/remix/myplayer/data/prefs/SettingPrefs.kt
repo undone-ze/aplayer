@@ -121,6 +121,7 @@ class SettingPrefs @Inject constructor(
   var playAtBreakPoint by PrefsDelegate(sp, PrefKeys.Setting.PLAY_AT_BREAKPOINT, false)
   var sourceOpenAction by PrefsDelegate(sp, PrefKeys.Setting.SOURCE_OPEN_ACTION, SOURCE_OPEN_ONLY)
   var shake by PrefsDelegate(sp, PrefKeys.Setting.SHAKE, false)
+  var keepPlayingAfterRemove by PrefsDelegate(sp, PrefKeys.Setting.KEEP_PLAYING, true)
   var showDisplayName by PrefsDelegate(sp, PrefKeys.Setting.SHOW_DISPLAYNAME, false)
 
   var ignoreAudioFocus by PrefsDelegate(sp, PrefKeys.Setting.AUDIO_FOCUS, false)
