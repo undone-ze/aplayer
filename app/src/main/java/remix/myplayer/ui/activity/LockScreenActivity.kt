@@ -23,9 +23,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,9 +40,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -49,7 +53,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.palette.graphics.Palette
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -70,7 +73,6 @@ import remix.myplayer.ui.blur.StackBlurManager
 import remix.myplayer.ui.theme.LocalTheme
 import remix.myplayer.ui.widget.app.rememberSmoothPosition
 import remix.myplayer.ui.widget.lyric.LyricSingleLine
-import remix.myplayer.util.ColorUtil
 import remix.myplayer.util.Util.sendLocalBroadcast
 import remix.myplayer.util.ext.clickableWithoutRipple
 import remix.myplayer.viewmodel.PlaybackViewModel
@@ -104,10 +106,8 @@ class LockScreenActivity : BaseMusicActivity() {
     }
 
     enableEdgeToEdge(
-      navigationBarStyle = SystemBarStyle.auto(
-        android.graphics.Color.WHITE,
-        android.graphics.Color.WHITE
-      )
+      statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+      navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
     )
 
     setContent {
@@ -158,7 +158,7 @@ private fun LockScreen(
   Box(
     modifier = Modifier
       .fillMaxSize()
-      .background(Color.White)
+      .background(Color.Black)
       .offset(x = with(density) { offsetX.value.toDp() })
       .pointerInput(Unit) {
         detectHorizontalDragGestures(
@@ -201,38 +201,40 @@ private fun LockScreen(
     var blurBitmap: Bitmap? by remember {
       mutableStateOf(null)
     }
-    var swatch: Palette.Swatch by remember {
-      mutableStateOf(Palette.Swatch(Color.Gray.toArgb(), 100))
-    }
 
     LaunchedEffect(coverBitmap, coverRequest) {
       val bitmap = coverBitmap ?: defaultBitmap
-      val (blur, color) = withContext(Dispatchers.Default) {
-        StackBlurManager(bitmap).processNatively(40) to
-          ColorUtil.getSwatch(Palette.from(bitmap).generate())
+      val blur = withContext(Dispatchers.Default) {
+        StackBlurManager(bitmap).processNatively(40)
       }
       blurBitmap = blur
-      swatch = color
     }
 
     blurBitmap?.let {
       Image(
         modifier = Modifier
           .fillMaxSize(),
-        contentScale = ContentScale.FillBounds,
+        contentScale = ContentScale.Crop,
         alpha = 0.75f,
         bitmap = it.asImageBitmap(),
         contentDescription = ""
+      )
+      // 暗色蒙版，保证白字和白色控件在任何封面下都看得清
+      Box(
+        modifier = Modifier
+          .fillMaxSize()
+          .background(Color.Black.copy(alpha = 0.35f))
       )
     }
 
     Column(
       modifier = Modifier
-        .fillMaxSize(),
+        .fillMaxSize()
+        .statusBarsPadding()
+        .navigationBarsPadding(),
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.Center
     ) {
-//      Spacer(Modifier.statusBarsPadding())
       AsyncImage(
         model = coverRequest,
         contentDescription = "LockScreenCover",
@@ -241,20 +243,19 @@ private fun LockScreen(
         onSuccess = { coverBitmap = it.result.image.toBitmap() },
         onError = { coverBitmap = null },
         modifier = Modifier
-          .background(Color.White)
-          .size(210.dp)
-          .padding(1.5.dp)
+          .clip(RoundedCornerShape(20.dp))
+          .size(220.dp)
       )
 
       Text(
         playbackUiState.song.title,
         modifier = Modifier
-          .padding(top = 40.dp)
+          .padding(top = 36.dp)
           .padding(horizontal = 10.dp),
         fontSize = 20.sp,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        color = Color(swatch.bodyTextColor)
+        color = Color.White
       )
 
       Text(
@@ -265,45 +266,57 @@ private fun LockScreen(
         fontSize = 14.sp,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        color = Color(swatch.titleTextColor)
+        color = Color.White.copy(alpha = 0.7f)
       )
 
       Row(
         modifier = Modifier.padding(30.dp),
-        horizontalArrangement = Arrangement.spacedBy(30.dp),
+        horizontalArrangement = Arrangement.spacedBy(36.dp),
         verticalAlignment = Alignment.CenterVertically
       ) {
-        Image(
-          modifier = Modifier.clickableWithoutRipple {
-            sendLocalBroadcast(
-              Intent(MusicService.ACTION_CMD)
-                .putExtra(EXTRA_COMMAND, Command.SKIP_TO_PREVIOUS)
-            )
-          },
-          painter = painterResource(R.drawable.lock_btn_prev),
-          contentDescription = "LockScreenPlay"
+        Icon(
+          painter = painterResource(R.drawable.ic_skip_previous_black_24dp),
+          contentDescription = "上一首",
+          tint = Color.White,
+          modifier = Modifier
+            .size(36.dp)
+            .clickableWithoutRipple {
+              sendLocalBroadcast(
+                Intent(MusicService.ACTION_CMD)
+                  .putExtra(EXTRA_COMMAND, Command.SKIP_TO_PREVIOUS)
+              )
+            }
         )
 
-        Image(
-          modifier = Modifier.clickableWithoutRipple {
-            sendLocalBroadcast(
-              Intent(MusicService.ACTION_CMD)
-                .putExtra(EXTRA_COMMAND, Command.PLAY_PAUSE)
-            )
-          },
-          painter = painterResource(if (playbackUiState.isPlaying) R.drawable.lock_btn_pause else R.drawable.lock_btn_play),
-          contentDescription = "LockScreenPlay"
+        Icon(
+          painter = painterResource(
+            if (playbackUiState.isPlaying) R.drawable.ic_pause_black_24dp
+            else R.drawable.ic_play_arrow_black_24dp
+          ),
+          contentDescription = "播放/暂停",
+          tint = Color.White,
+          modifier = Modifier
+            .size(52.dp)
+            .clickableWithoutRipple {
+              sendLocalBroadcast(
+                Intent(MusicService.ACTION_CMD)
+                  .putExtra(EXTRA_COMMAND, Command.PLAY_PAUSE)
+              )
+            }
         )
 
-        Image(
-          modifier = Modifier.clickableWithoutRipple {
-            sendLocalBroadcast(
-              Intent(MusicService.ACTION_CMD)
-                .putExtra(EXTRA_COMMAND, Command.SKIP_TO_NEXT)
-            )
-          },
-          painter = painterResource(R.drawable.lock_btn_next),
-          contentDescription = "LockScreenPlay"
+        Icon(
+          painter = painterResource(R.drawable.ic_skip_next_black_24dp),
+          contentDescription = "下一首",
+          tint = Color.White,
+          modifier = Modifier
+            .size(36.dp)
+            .clickableWithoutRipple {
+              sendLocalBroadcast(
+                Intent(MusicService.ACTION_CMD)
+                  .putExtra(EXTRA_COMMAND, Command.SKIP_TO_NEXT)
+              )
+            }
         )
       }
 
@@ -316,8 +329,8 @@ private fun LockScreen(
       ) {
         val currentLine = currentLyric.currentLine
         LyricSingleLine(
-          sungColor = Color(swatch.bodyTextColor),
-          unSungColor = Color(swatch.bodyTextColor).copy(alpha = 0.45f),
+          sungColor = Color.White,
+          unSungColor = Color.White.copy(alpha = 0.45f),
           fontSize = 16.sp,
           useShadow = false,
           progress = if (currentLine != null) {
@@ -340,7 +353,7 @@ private fun LockScreen(
         Text(
           secondLine,
           fontSize = 16.sp,
-          color = Color(swatch.bodyTextColor).copy(alpha = 0.85f),
+          color = Color.White.copy(alpha = 0.85f),
           maxLines = 1,
           overflow = TextOverflow.Ellipsis
         )
