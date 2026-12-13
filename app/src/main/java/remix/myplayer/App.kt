@@ -20,6 +20,8 @@ import remix.myplayer.helper.LanguageHelper.setLocal
 import remix.myplayer.helper.ThirdPartyInitializer
 import remix.myplayer.misc.manager.APlayerActivityManager
 import remix.myplayer.ui.appshortcuts.DynamicShortcutManager
+import remix.myplayer.data.prefs.PrefKeys
+import remix.myplayer.BuildConfig
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -62,6 +64,15 @@ class App : Application(), SingletonImageLoader.Factory {
 
     // 加载第三方库
     ThirdPartyInitializer.init(this@App)
+
+    // 启动诊断：版本/设备/保活开关，便于日志核对到底装的是哪一版、开关是否生效
+    val keepPlaying = getSharedPreferences(PrefKeys.Setting.NAME, MODE_PRIVATE)
+      .getBoolean(PrefKeys.Setting.KEEP_PLAYING, true)
+    Timber.tag("BootDiagnostics").i(
+      "version=${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE}) pkg=${BuildConfig.APPLICATION_ID} " +
+        "device=${Build.MANUFACTURER} ${Build.MODEL} display=${Build.DISPLAY} sdk=${Build.VERSION.SDK_INT} " +
+        "keepPlayingAfterRemove=$keepPlaying"
+    )
 
     registerActivityLifecycleCallbacks(APlayerActivityManager())
   }
