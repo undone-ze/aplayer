@@ -423,6 +423,12 @@ class MusicService : BaseService(),
 
   private val removeTaskGuard = Handler(Looper.getMainLooper())
 
+  private fun cancelPendingResume() {
+    PlaybackKeepAlive.clear(this)
+    PlaybackKeepAlive.cancelResumeJob(this)
+    PlaybackKeepAlive.cancelWakeAlarm(this)
+  }
+
   /**
    * 划掉最近任务之后把播放接回来：等到播放器准备好（队列恢复、prepare 完成）再 seek + play，
    * 每 0.6s 重试一次、最多 20 次。用户中途自己操作过就立即放弃，不抢控制权。
@@ -518,9 +524,9 @@ class MusicService : BaseService(),
         // 尽快把服务挂回前台，避免后台拉起的服务在 5s 内没进前台被系统回收
         notify.ensureForeground(playback.isPlaying)
         updateNotification()
-        val pendingPosition = PlaybackKeepAlive.consumePendingPosition(this@MusicService)
-        if (pendingPosition >= 0) {
-          resumeAfterTaskRemoved(pendingPosition, System.currentTimeMillis())
+        val pending = PlaybackKeepAlive.consumePending(this@MusicService)
+        if (pending != null) {
+          resumeAfterTaskRemoved(pending.position, pending.removedAt)
         }
         return@tryLaunch
       }
@@ -533,9 +539,9 @@ class MusicService : BaseService(),
       // commandIntent 为 null 说明是系统在进程被回收后把服务重建起来（START_STICKY），
       // 这时按"划掉后台继续播放"的记录接着放；正常启动一定带 Intent，不会误触。
       if (commandIntent == null) {
-        val pendingPosition = PlaybackKeepAlive.consumePendingPosition(this@MusicService)
-        if (pendingPosition >= 0) {
-          resumeAfterTaskRemoved(pendingPosition, System.currentTimeMillis())
+        val pending = PlaybackKeepAlive.consumePending(this@MusicService)
+        if (pending != null) {
+          resumeAfterTaskRemoved(pending.position, pending.removedAt)
         }
       }
     }
@@ -1668,10 +1674,12 @@ class MusicService : BaseService(),
       // 暂停或者继续播放
       Command.PLAY_PAUSE -> {
         playPause()
+        if (!playback.isPlaying) cancelPendingResume()
       }
       // 暂停
       Command.PAUSE -> {
         pause()
+        if (!playback.isPlaying) cancelPendingResume()
       }
       // 继续播放
       Command.PLAY -> {

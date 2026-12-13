@@ -57,19 +57,24 @@ object PlaybackKeepAlive {
     }
   }
 
-  /** 取出待续播位置；一次性消费，过期或没有记录返回 -1 */
-  fun consumePendingPosition(context: Context): Long {
+  /** 取出待续播记录；一次性消费，过期或没有记录返回 null */
+  fun consumePending(context: Context): PendingResume? {
     val p = prefs(context)
     if (!p.getBoolean(KEY_PENDING, false)) {
-      return -1L
+      return null
     }
     val time = p.getLong(KEY_TIME, 0L)
     val position = p.getLong(KEY_POSITION, 0L)
     clear(context)
     val valid = System.currentTimeMillis() - time <= VALID_WINDOW_MS
     Timber.tag("KeepAlive").v("consumePendingPosition, position: $position, valid: $valid")
-    return if (valid) position else -1L
+    return if (valid) PendingResume(position, time) else null
   }
+
+  /** 取出待续播位置；一次性消费，过期或没有记录返回 -1 */
+  fun consumePendingPosition(context: Context): Long = consumePending(context)?.position ?: -1L
+
+  data class PendingResume(val position: Long, val removedAt: Long)
 
   private fun wakeAlarmIntent(context: Context): PendingIntent {
     val intent = Intent(context, KeepAliveWakeReceiver::class.java)
