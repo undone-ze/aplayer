@@ -150,8 +150,9 @@ abstract class Notify internal constructor(internal var service: MusicService) {
    * 确保服务在播放期间明确进入前台状态。
    * 异步封面回调可能因歌曲切变而早退，导致 startForeground 一直没被调用、
    * 服务只挂着一条普通通知，被系统按后台进程清理。这里用一条同步构建的最小通知兜底进入前台。
+   * @param playing 调用方已知的播放状态；为空时再读当前状态，避免状态回调里状态源尚未刷新导致误判暂停。
    */
-  fun ensureForeground() {
+  fun ensureForeground(playing: Boolean? = null) {
     if (isForeground || service.stop) return
     val song = playbackState.song
     val title = song.title.ifEmpty { service.getString(R.string.app_name) }
@@ -162,12 +163,12 @@ abstract class Notify internal constructor(internal var service: MusicService) {
       .setContentIntent(contentIntent)
       .setOngoing(true)
       .build()
-    startForegroundOrNotify(notification)
+    startForegroundOrNotify(notification, playing)
   }
 
-  fun startForegroundOrNotify(notification: Notification) {
+  fun startForegroundOrNotify(notification: Notification, playingOverride: Boolean? = null) {
     val song = playbackState.song
-    val playing = playbackState.isPlaying
+    val playing = playingOverride ?: playbackState.isPlaying
 
     Timber.v("startForegroundOrNotify, song: $song playing: $playing")
 

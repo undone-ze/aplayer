@@ -383,7 +383,7 @@ class MusicService : BaseService(),
     val position = playback.position
     if (settingPrefs.keepPlayingAfterRemove && playback.isPlaying) {
       PlaybackKeepAlive.markPending(this, position)
-      notify.ensureForeground()
+      notify.ensureForeground(playback.isPlaying)
       updateNotification()
       // 兜底 1：3s 闹钟唤醒进程后由 Receiver 拉起服务续播（最快的一路）
       PlaybackKeepAlive.scheduleWakeAlarm(this)
@@ -516,7 +516,7 @@ class MusicService : BaseService(),
         hasPermission = PermissionUtil.hasNecessaryPermission()
         load()
         // 尽快把服务挂回前台，避免后台拉起的服务在 5s 内没进前台被系统回收
-        notify.ensureForeground()
+        notify.ensureForeground(playback.isPlaying)
         updateNotification()
         val pendingPosition = PlaybackKeepAlive.consumePendingPosition(this@MusicService)
         if (pendingPosition >= 0) {
@@ -527,7 +527,7 @@ class MusicService : BaseService(),
 
       hasPermission = PermissionUtil.hasNecessaryPermission()
       load()
-      notify.ensureForeground()
+      notify.ensureForeground(playback.isPlaying)
       handleStartCommandIntent(commandIntent, action)
 
       // commandIntent 为 null 说明是系统在进程被回收后把服务重建起来（START_STICKY），
@@ -794,11 +794,15 @@ class MusicService : BaseService(),
     Timber.v("onIsPlayingChanged: $isPlaying")
     if (isPlaying) {
       progressManager.activateSource()
+    }
+    // 先刷新状态源，再让通知层据此进入前台；否则 ensureForeground 读到的还是旧的暂停状态，
+    // startForeground 被跳过，服务只挂普通通知，后台更容易被回收。
+    stateSource.updatePlaybackUiState(isPlaying = isPlaying)
+    if (isPlaying) {
       // 播放期间确保服务处于前台状态，避免被系统按后台进程清理
-      notify.ensureForeground()
+      notify.ensureForeground(isPlaying)
     }
     progressManager.saveSource(playback)
-    stateSource.updatePlaybackUiState(isPlaying = isPlaying)
     pushProgressUiState()
     updateProgressTicker()
     if (isPlaying) {
