@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -50,6 +51,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -65,6 +67,7 @@ import remix.myplayer.lyric.CurrentNextLyricsLine
 import remix.myplayer.lyric.LyricManager
 import remix.myplayer.service.Command
 import remix.myplayer.service.MusicService
+import remix.myplayer.data.prefs.SettingPrefs
 import remix.myplayer.service.MusicService.Companion.EXTRA_COMMAND
 import remix.myplayer.service.playback.MusicStateSource
 import remix.myplayer.service.playback.PlaybackUiState
@@ -93,6 +96,9 @@ class LockScreenActivity : BaseMusicActivity() {
   @Inject
   lateinit var lyricManager: LyricManager
 
+  @Inject
+  lateinit var settingPrefs: SettingPrefs
+
   private val vm: PlaybackViewModel by viewModels()
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -113,7 +119,7 @@ class LockScreenActivity : BaseMusicActivity() {
     setContent {
       val state by vm.playbackUiState.collectAsStateWithLifecycle()
       val currentLyricLine by lyricManager.currentNextLyricsLine.collectAsStateWithLifecycle()
-      LockScreen(state, currentLyricLine, lyricManager)
+      LockScreen(state, currentLyricLine, lyricManager, settingPrefs.lockScreenStyle)
     }
 
     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O_MR1) {
@@ -138,7 +144,8 @@ class LockScreenActivity : BaseMusicActivity() {
 private fun LockScreen(
   playbackUiState: PlaybackUiState,
   currentLyric: CurrentNextLyricsLine,
-  lyricManager: LyricManager
+  lyricManager: LyricManager,
+  style: Int
 ) {
   val context = LocalContext.current
   val density = LocalDensity.current
@@ -154,6 +161,26 @@ private fun LockScreen(
     isPlaying = playbackState.isPlaying,
     speed = playbackState.speed
   )
+
+  val theme = LocalTheme.current
+  val spec = when (style) {
+    SettingPrefs.LOCKSCREEN_STYLE_NETEASE -> LockScreenSpec(
+      solidBg = Color(0xFF1A1A1A), circle = true,
+      accent = Color(0xFFE60026), coverSize = 230.dp, centerFilled = true
+    )
+    SettingPrefs.LOCKSCREEN_STYLE_QQ -> LockScreenSpec(
+      solidBg = Color.Black, circle = false,
+      accent = Color(0xFF31C27C), coverSize = 220.dp, centerFilled = true
+    )
+    SettingPrefs.LOCKSCREEN_STYLE_CUSTOM -> LockScreenSpec(
+      solidBg = null, circle = false,
+      accent = theme.primary, coverSize = 220.dp, centerFilled = false
+    )
+    else -> LockScreenSpec(
+      solidBg = null, circle = false,
+      accent = Color.White, coverSize = 220.dp, centerFilled = false
+    )
+  }
 
   Box(
     modifier = Modifier
@@ -210,21 +237,25 @@ private fun LockScreen(
       blurBitmap = blur
     }
 
-    blurBitmap?.let {
-      Image(
-        modifier = Modifier
-          .fillMaxSize(),
-        contentScale = ContentScale.Crop,
-        alpha = 0.75f,
-        bitmap = it.asImageBitmap(),
-        contentDescription = ""
-      )
-      // 暗色蒙版，保证白字和白色控件在任何封面下都看得清
-      Box(
-        modifier = Modifier
-          .fillMaxSize()
-          .background(Color.Black.copy(alpha = 0.35f))
-      )
+    if (spec.solidBg != null) {
+      Box(Modifier.fillMaxSize().background(spec.solidBg))
+    } else {
+      blurBitmap?.let {
+        Image(
+          modifier = Modifier
+            .fillMaxSize(),
+          contentScale = ContentScale.Crop,
+          alpha = 0.75f,
+          bitmap = it.asImageBitmap(),
+          contentDescription = ""
+        )
+        // 暗色蒙版，保证白字和白色控件在任何封面下都看得清
+        Box(
+          modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.35f))
+        )
+      }
     }
 
     Column(
@@ -243,8 +274,8 @@ private fun LockScreen(
         onSuccess = { coverBitmap = it.result.image.toBitmap() },
         onError = { coverBitmap = null },
         modifier = Modifier
-          .clip(RoundedCornerShape(20.dp))
-          .size(220.dp)
+          .clip(if (spec.circle) CircleShape else RoundedCornerShape(20.dp))
+          .size(spec.coverSize)
       )
 
       Text(
@@ -288,22 +319,48 @@ private fun LockScreen(
             }
         )
 
-        Icon(
-          painter = painterResource(
-            if (playbackUiState.isPlaying) R.drawable.ic_pause_black_24dp
-            else R.drawable.ic_play_arrow_black_24dp
-          ),
-          contentDescription = "播放/暂停",
-          tint = Color.White,
-          modifier = Modifier
-            .size(52.dp)
-            .clickableWithoutRipple {
-              sendLocalBroadcast(
-                Intent(MusicService.ACTION_CMD)
-                  .putExtra(EXTRA_COMMAND, Command.PLAY_PAUSE)
-              )
-            }
-        )
+        if (spec.centerFilled) {
+          Box(
+            modifier = Modifier
+              .size(64.dp)
+              .clip(CircleShape)
+              .background(spec.accent)
+              .clickableWithoutRipple {
+                sendLocalBroadcast(
+                  Intent(MusicService.ACTION_CMD)
+                    .putExtra(EXTRA_COMMAND, Command.PLAY_PAUSE)
+                )
+              },
+            contentAlignment = Alignment.Center
+          ) {
+            Icon(
+              painter = painterResource(
+                if (playbackUiState.isPlaying) R.drawable.ic_pause_black_24dp
+                else R.drawable.ic_play_arrow_black_24dp
+              ),
+              contentDescription = "播放/暂停",
+              tint = Color.White,
+              modifier = Modifier.size(32.dp)
+            )
+          }
+        } else {
+          Icon(
+            painter = painterResource(
+              if (playbackUiState.isPlaying) R.drawable.ic_pause_black_24dp
+              else R.drawable.ic_play_arrow_black_24dp
+            ),
+            contentDescription = "播放/暂停",
+            tint = spec.accent,
+            modifier = Modifier
+              .size(52.dp)
+              .clickableWithoutRipple {
+                sendLocalBroadcast(
+                  Intent(MusicService.ACTION_CMD)
+                    .putExtra(EXTRA_COMMAND, Command.PLAY_PAUSE)
+                )
+              }
+          )
+        }
 
         Icon(
           painter = painterResource(R.drawable.ic_skip_next_black_24dp),
@@ -361,3 +418,11 @@ private fun LockScreen(
     }
   }
 }
+
+private data class LockScreenSpec(
+  val solidBg: Color?,
+  val circle: Boolean,
+  val accent: Color,
+  val coverSize: Dp,
+  val centerFilled: Boolean
+)

@@ -9,6 +9,7 @@ import remix.myplayer.ui.screen.playing.PlayingCoverAnimationStyle
 data class CommonSettings(
   val scanSize: Int,
   val lockScreen: Int,
+  val lockScreenStyle: Int,
   val manualScanFolder: String,
   val blacklist: Set<String>,
   val deleteIds: Set<String>,

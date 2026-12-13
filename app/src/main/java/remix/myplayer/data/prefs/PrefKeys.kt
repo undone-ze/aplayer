@@ -28,6 +28,9 @@ object PrefKeys {
     /** 锁屏设置 */
     const val LOCKSCREEN = "lockScreen"
 
+    /** 锁屏样式（仅 APlayer 锁屏生效） */
+    const val LOCKSCREEN_STYLE = "lock_screen_style"
+
     /** 摇一摇 */
     const val SHAKE = "shake"
 

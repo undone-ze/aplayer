@@ -223,6 +223,11 @@
   <string name="aplayer_lockscreen_tip">ロック画面の背景に再生中の曲のアルバムカバーが表示されています (APlayerスタイル)</string>
   <string name="system_lockscreen_tip">ロック画面の背景に再生中の曲のアルバムカバーが表示されています (システム依存スタイル)</string>
   <string name="lockscreen_off_tip">ロック画面にアルバムカバーを表示しません (いくつかの機能が利用できません)</string>
+  <string name="lockscreen_style">ロック画面スタイル</string>
+  <string name="kugou_classic">酷狗クラシック</string>
+  <string name="netease_classic">ネットイースクラシック</string>
+  <string name="qq_music_classic">QQミュージッククラシック</string>
+  <string name="custom_style">カスタム</string>
 
   <string name="choose_or_close_lockscreen">ロック画面にアルバムカバーを表示する</string>
   <string name="cant_play_this_sont">曲を再生できません</string>

@@ -112,6 +112,7 @@ class SettingPrefs @Inject constructor(
   var deleteSource by PrefsDelegate(sp, PrefKeys.Setting.DELETE_SOURCE, false)
 
   var lockScreen by PrefsDelegate(sp, PrefKeys.Setting.LOCKSCREEN, LOCKSCREEN_SYSTEM)
+  var lockScreenStyle by PrefsDelegate(sp, PrefKeys.Setting.LOCKSCREEN_STYLE, LOCKSCREEN_STYLE_KUGOU)
   var language by PrefsDelegate(sp, PrefKeys.Setting.LANGUAGE, AUTO)
   var uiFontScale by PrefsDelegate(
     sp,
@@ -284,6 +285,12 @@ class SettingPrefs @Inject constructor(
     const val LOCKSCREEN_APLAYER: Int = 0
     const val LOCKSCREEN_SYSTEM: Int = 1
     const val LOCKSCREEN_CLOSE: Int = 2
+
+    // 锁屏样式：0 酷狗经典 1 网易云经典 2 QQ音乐经典 3 自定义
+    const val LOCKSCREEN_STYLE_KUGOU: Int = 0
+    const val LOCKSCREEN_STYLE_NETEASE: Int = 1
+    const val LOCKSCREEN_STYLE_QQ: Int = 2
+    const val LOCKSCREEN_STYLE_CUSTOM: Int = 3
 
     // 播放模式
     const val MODE_LOOP: Int = 1

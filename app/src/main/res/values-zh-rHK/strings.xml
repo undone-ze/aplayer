@@ -229,6 +229,11 @@
   <string name="aplayer_lockscreen_tip">鎖定螢幕會顯示當前曲目的封面，樣式取決於 APlayer</string>
   <string name="system_lockscreen_tip">鎖定螢幕會顯示當前曲目的封面，樣式取決於你的系統</string>
   <string name="lockscreen_off_tip">鎖定螢幕將不會顯示曲目封面</string>
+  <string name="lockscreen_style">鎖屏樣式</string>
+  <string name="kugou_classic">酷狗經典</string>
+  <string name="netease_classic">網易雲經典</string>
+  <string name="qq_music_classic">QQ音樂經典</string>
+  <string name="custom_style">自訂</string>
 
   <string name="choose_or_close_lockscreen">選擇螢幕保護程式或者關閉此功能</string>
   <string name="cant_play_this_sont">無法播放該曲目</string>

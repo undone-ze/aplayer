@@ -241,6 +241,11 @@
   <string name="aplayer_lockscreen_tip">Album art as lock-screen background, using APlayer style</string>
   <string name="system_lockscreen_tip">Album art as lock-screen background, using system style</string>
   <string name="lockscreen_off_tip">Lockscreen won\'t show album cover (some features will be unavailable)</string>
+  <string name="lockscreen_style">Lock-screen style</string>
+  <string name="kugou_classic">Kugou classic</string>
+  <string name="netease_classic">NetEase Cloud classic</string>
+  <string name="qq_music_classic">QQ Music classic</string>
+  <string name="custom_style">Custom</string>
 
   <string name="choose_or_close_lockscreen"></string>
   <string name="cant_play_this_sont">Unable to play this song</string>

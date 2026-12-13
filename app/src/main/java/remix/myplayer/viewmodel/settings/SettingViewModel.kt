@@ -81,6 +81,7 @@ class SettingViewModel @Inject constructor(
     common = CommonSettings(
       scanSize = settingPrefs.scanSize,
       lockScreen = settingPrefs.lockScreen,
+      lockScreenStyle = settingPrefs.lockScreenStyle,
       manualScanFolder = settingPrefs.manualScanFolder,
       blacklist = settingPrefs.blacklist,
       deleteIds = settingPrefs.deleteIds,
@@ -193,6 +194,11 @@ class SettingViewModel @Inject constructor(
   fun setLockScreen(mode: Int) {
     settingPrefs.lockScreen = mode
     _settingsState.update { it.copy(common = it.common.copy(lockScreen = mode)) }
+  }
+
+  fun setLockScreenStyle(style: Int) {
+    settingPrefs.lockScreenStyle = style
+    _settingsState.update { it.copy(common = it.common.copy(lockScreenStyle = style)) }
   }
 
   fun setManualScanFolder(path: String) {

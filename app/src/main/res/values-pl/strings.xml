@@ -232,6 +232,11 @@
   <string name="aplayer_lockscreen_tip">Okładka albumu jako tło ekranu blokady w stylu APlayer</string>
   <string name="system_lockscreen_tip">Okładka albumu jako tło ekranu blokady w stylu systemowym</string>
   <string name="lockscreen_off_tip">Ekran blokady nie będzie wyświetlał okładki albumu (niektóre funkcje będą niedostępne)</string>
+  <string name="lockscreen_style">Styl ekranu blokady</string>
+  <string name="kugou_classic">Klasyczny Kugou</string>
+  <string name="netease_classic">Klasyczny NetEase Cloud</string>
+  <string name="qq_music_classic">Klasyczny QQ Music</string>
+  <string name="custom_style">Własny</string>
 
   <string name="choose_or_close_lockscreen">Wybierz lub wyłącz ekran blokady</string>
   <string name="cant_play_this_sont">Nie można odtworzyć tego utworu</string>
