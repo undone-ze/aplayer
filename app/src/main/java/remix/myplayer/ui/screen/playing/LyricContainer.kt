@@ -150,10 +150,6 @@ internal fun LyricContainer(
         Box(
           modifier = Modifier
             .fillMaxWidth()
-            .clickWithRipple(circle = false) {
-              playbackVM.setProgress(line.time)
-              allowProgressUpdates = true
-            }
             .padding(vertical = 2.dp),
           contentAlignment = Alignment.Center
         ) {
@@ -161,7 +157,11 @@ internal fun LyricContainer(
             modifier = Modifier
               // 预留缩放后的空间，避免高亮时长句被裁切
               .fillMaxWidth(LYRIC_WIDTH_FRACTION)
-              .then(scaleModifier),
+              .then(scaleModifier)
+              .clickWithRipple(circle = false) {
+                playbackVM.setProgress(line.time)
+                allowProgressUpdates = true
+              },
             horizontalAlignment = Alignment.CenterHorizontally
           ) {
             if (renderAsHighlight) {
