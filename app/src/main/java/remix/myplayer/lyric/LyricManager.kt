@@ -280,8 +280,8 @@ class LyricManager @Inject constructor(
       }
       format = PixelFormat.RGBA_8888
       gravity = Gravity.TOP
-      // 保持整屏宽：悬浮窗本身的可触区域越大越好拖，歌词本体在窗内左右移动
-      width = ViewGroup.LayoutParams.MATCH_PARENT
+      // 窗口宽度跟随内容（不再整屏宽）：可拖动条只包住歌词/面板，左右可在屏幕范围内拖动
+      width = ViewGroup.LayoutParams.WRAP_CONTENT
       height = ViewGroup.LayoutParams.WRAP_CONTENT
       x = 0
       y = 0
@@ -307,6 +307,10 @@ class LyricManager @Inject constructor(
       "${DesktopLyricPrefs.Y_POSITION_PREFIX}${context.resources.configuration.orientation}",
       context.resources.displayMetrics.heightPixels shr 1
     )
+    var xPosition by desktopLyricPrefs.sp.delegate(
+      "${DesktopLyricPrefs.X_POSITION_PREFIX}${context.resources.configuration.orientation}",
+      0
+    )
     desktopLyricView = ComposeView(context).apply {
       setViewTreeLifecycleOwner(owner)
       setViewTreeSavedStateRegistryOwner(owner)
@@ -324,33 +328,45 @@ class LyricManager @Inject constructor(
             // 以按下瞬间的窗口位置为基准做"绝对位移"，
             // 不再依赖每次回读 layoutParams.y（部分 ROM 上回读的可能是旧值，
             // 导致每一帧都从同一个旧位置加一点，看起来就是只能挪一点点）
-            dragStartY = (layoutParams as WindowManager.LayoutParams).y
+            val start = layoutParams as WindowManager.LayoutParams
+            dragStartX = start.x
+            dragStartY = start.y
+            dragAccumX = 0f
             dragAccumY = 0f
           },
           onDrag = { _, dx, dy ->
-            if (dy.absoluteValue >= touchSlop) {
+            if (dx.absoluteValue >= touchSlop || dy.absoluteValue >= touchSlop) {
+              dragAccumX += dx
               dragAccumY += dy
-              val want = dragStartY + dragAccumY.roundToInt()
-              val bounds = desktopYBounds()
-              val clamped = want.coerceIn(bounds.first, bounds.last)
-              // 撞到上下边界时把累积量一起收回来：否则手指已经多拖出去一大段，
+              val wantX = dragStartX + dragAccumX.roundToInt()
+              val wantY = dragStartY + dragAccumY.roundToInt()
+              val xb = desktopXBounds()
+              val clampedX = wantX.coerceIn(xb.first, xb.last)
+              val yb = desktopYBounds()
+              val clampedY = wantY.coerceIn(yb.first, yb.last)
+              // 撞到边界时把累积量一起收回来：否则手指已经多拖出去一大段，
               // 往回拖要先"抵消"这段无效距离，表现就是拖到底之后拉不回来。
-              if (clamped != want) {
-                dragAccumY = (clamped - dragStartY).toFloat()
+              if (clampedX != wantX) {
+                dragAccumX = (clampedX - dragStartX).toFloat()
               }
-              updateDesktopPosition(clamped)
+              if (clampedY != wantY) {
+                dragAccumY = (clampedY - dragStartY).toFloat()
+              }
+              updateDesktopPosition(clampedX, clampedY)
             }
           },
           onDragEnd = {
-            // 只保存纵向位置，横向由对齐方式决定
-            yPosition = (layoutParams as WindowManager.LayoutParams).y
+            val end = layoutParams as WindowManager.LayoutParams
+            yPosition = end.y
+            xPosition = end.x
           },
           onLyricHeight = { height ->
             if (height > 0 && height != lyricContentHeight) {
               lyricContentHeight = height
               // 歌词换行变高/变矮后重新夹一次位置，避免窗口留在屏幕外
               desktopLyricView?.let {
-                updateDesktopPosition((it.layoutParams as WindowManager.LayoutParams).y)
+                val p = it.layoutParams as WindowManager.LayoutParams
+                updateDesktopPosition(p.x, p.y)
               }
             }
           },
@@ -359,7 +375,8 @@ class LyricManager @Inject constructor(
               windowContentHeight = height
               // 控制面板展开会让窗口变高：顺手往上收一点，面板才不会掉到屏幕外
               desktopLyricView?.let {
-                updateDesktopPosition((it.layoutParams as WindowManager.LayoutParams).y)
+                val p = it.layoutParams as WindowManager.LayoutParams
+                updateDesktopPosition(p.x, p.y)
               }
             }
           })
@@ -367,7 +384,7 @@ class LyricManager @Inject constructor(
     }
     windowManager.addView(desktopLyricView, param)
 
-    updateDesktopPosition(yPosition)
+    updateDesktopPosition(xPosition, yPosition)
   }
 
   /** 歌词本体（不含弹出的控制面板）的高度，用于计算纵向可移动范围 */
@@ -378,6 +395,8 @@ class LyricManager @Inject constructor(
 
   private var dragStartY = 0
   private var dragAccumY = 0f
+  private var dragStartX = 0
+  private var dragAccumX = 0f
 
   /**
    * 纵向可移动范围。
@@ -405,12 +424,22 @@ class LyricManager @Inject constructor(
     return 0..maxY
   }
 
-  private fun updateDesktopPosition(newPos: Int) {
+  private fun updateDesktopPosition(x: Int, y: Int) {
     val params = desktopLyricView?.layoutParams as WindowManager.LayoutParams
-    // 边界统一由 desktopYBounds() 决定，见其注释
-    val bounds = desktopYBounds()
-    params.y = newPos.coerceIn(bounds.first, bounds.last)
+    // 纵向边界统一由 desktopYBounds() 决定，见其注释
+    val yb = desktopYBounds()
+    params.y = y.coerceIn(yb.first, yb.last)
+    // 横向：窗口整体留在屏幕内，左边界贴 0，右边界不超出屏幕宽
+    val xb = desktopXBounds()
+    params.x = x.coerceIn(xb.first, xb.last)
     windowManager.updateViewLayout(desktopLyricView, params)
+  }
+
+  /** 横向可移动范围：0 .. 屏幕宽 - 窗口宽 */
+  private fun desktopXBounds(): IntRange {
+    val viewWidth = desktopLyricView?.width ?: 0
+    val maxX = (screenWidthPx() - viewWidth).coerceAtLeast(0)
+    return 0..maxX
   }
 
   private fun dpToPx(dp: Int): Int =
@@ -427,6 +456,14 @@ class LyricManager @Inject constructor(
     return if (context.resources.configuration.orientation ==
       Configuration.ORIENTATION_LANDSCAPE
     ) minOf(w, h) else maxOf(w, h)
+  }
+
+  private fun screenWidthPx(): Int {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      return windowManager.currentWindowMetrics.bounds.width()
+    }
+    val metrics = context.resources.displayMetrics
+    return metrics.widthPixels
   }
 
   private fun applyLockState(params: WindowManager.LayoutParams, locked: Boolean) {

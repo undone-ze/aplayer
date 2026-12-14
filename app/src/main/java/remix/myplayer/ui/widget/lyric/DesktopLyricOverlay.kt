@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -141,27 +142,25 @@ fun DesktopLyricOverlay(
   Column(
     modifier = Modifier
       .padding(vertical = WINDOW_VERTICAL_PADDING)
-      .fillMaxWidth()
       .onSizeChanged { onWindowHeight(it.height) }
   ) {
     // 歌词、关闭按钮、控制面板叠在同一块区域：后两者盖在歌词上方，不额外占屏高
     Box(
       modifier = Modifier
-        .fillMaxWidth()
+        .wrapContentWidth()
         .padding(horizontal = DESKTOP_LYRIC_SIDE_INSET)
     ) {
-      // 歌词本体（可上下拖动 / 点击唤出面板）
+      // 歌词本体（可上下左右拖动 / 点击唤出面板）
       Box(
         modifier = Modifier
-          .fillMaxWidth()
+          .wrapContentWidth()
           .pointerInput(uiState.locked) {
             if (uiState.locked) return@pointerInput
             detectDragGestures(
               onDragStart = { onDragStart() },
               onDrag = { change, dragAmount ->
                 change.consume()
-                // 只做上下拖动，左右位移直接丢弃
-                onDrag(change, 0f, dragAmount.y)
+                onDrag(change, dragAmount.x, dragAmount.y)
               },
               onDragEnd = { onDragEnd() }
             )
@@ -173,7 +172,6 @@ fun DesktopLyricOverlay(
       ) {
         Column(
           modifier = Modifier
-            .fillMaxWidth()
             .onSizeChanged { onLyricHeight(it.height) },
           horizontalAlignment = Alignment.Start
         ) {
@@ -376,12 +374,11 @@ private fun DesktopLyricLines(
   }
 
   Column(
-    modifier = Modifier.fillMaxWidth(),
     horizontalAlignment = Alignment.Start,
     verticalArrangement = Arrangement.spacedBy(4.dp)
   ) {
     LyricSingleLine(
-      modifier = Modifier.fillMaxWidth(),
+      modifier = Modifier.wrapContentWidth(),
       align = align,
       sungColor = sungColor,
       unSungColor = unSungColor,
@@ -400,7 +397,7 @@ private fun DesktopLyricLines(
 
     val isTranslation = !currentLine?.translation.isNullOrBlank()
     Text(
-      modifier = Modifier.fillMaxWidth(),
+      modifier = Modifier.wrapContentWidth(),
       textAlign = secondLineAlign,
       text = if (isTranslation) {
         currentLine.translation!!
