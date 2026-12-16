@@ -62,6 +62,11 @@ private data class RollbackEntry(
 
 private val ROLLBACK_ENTRIES = listOf(
   RollbackEntry(
+    "2.1.57", 21453,
+    "锁屏四样式真正差异化重做 + 版本回退补齐",
+    "https://aka.doubaocdn.com/s/wxMWqkVnAp"
+  ),
+  RollbackEntry(
     "2.1.56", 21452,
     "桌面歌词悬浮窗宽度跟随内容 + 支持左右拖动",
     "https://aka.doubaocdn.com/s/FOvIUMkg4g"

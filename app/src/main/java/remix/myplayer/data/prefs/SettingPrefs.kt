@@ -113,6 +113,12 @@ class SettingPrefs @Inject constructor(
 
   var lockScreen by PrefsDelegate(sp, PrefKeys.Setting.LOCKSCREEN, LOCKSCREEN_SYSTEM)
   var lockScreenStyle by PrefsDelegate(sp, PrefKeys.Setting.LOCKSCREEN_STYLE, LOCKSCREEN_STYLE_KUGOU)
+
+  var lockCustomBg by PrefsDelegate(sp, PrefKeys.Setting.LOCKSCREEN_CUSTOM_BG, CUSTOM_BG_BLUR)
+  var lockCustomCover by PrefsDelegate(sp, PrefKeys.Setting.LOCKSCREEN_CUSTOM_COVER, CUSTOM_COVER_ROUND)
+  var lockCustomAccent by PrefsDelegate(sp, PrefKeys.Setting.LOCKSCREEN_CUSTOM_ACCENT, CUSTOM_ACCENT_THEME)
+  var lockCustomLyric by PrefsDelegate(sp, PrefKeys.Setting.LOCKSCREEN_CUSTOM_LYRIC, CUSTOM_LYRIC_TWO)
+  var lockCustomAlign by PrefsDelegate(sp, PrefKeys.Setting.LOCKSCREEN_CUSTOM_ALIGN, CUSTOM_ALIGN_CENTER)
   var language by PrefsDelegate(sp, PrefKeys.Setting.LANGUAGE, AUTO)
   var uiFontScale by PrefsDelegate(
     sp,
@@ -291,6 +297,32 @@ class SettingPrefs @Inject constructor(
     const val LOCKSCREEN_STYLE_NETEASE: Int = 1
     const val LOCKSCREEN_STYLE_QQ: Int = 2
     const val LOCKSCREEN_STYLE_CUSTOM: Int = 3
+
+    // 自定义锁屏：背景 0 模糊封面 1 纯黑 2 主题渐变
+    const val CUSTOM_BG_BLUR: Int = 0
+    const val CUSTOM_BG_SOLID: Int = 1
+    const val CUSTOM_BG_GRADIENT: Int = 2
+
+    // 自定义锁屏：封面 0 圆角方形 1 圆形 2 大圆角卡片 3 不显示
+    const val CUSTOM_COVER_ROUND: Int = 0
+    const val CUSTOM_COVER_CIRCLE: Int = 1
+    const val CUSTOM_COVER_CARD: Int = 2
+    const val CUSTOM_COVER_NONE: Int = 3
+
+    // 自定义锁屏：强调色 0 跟随主题 1 月白 2 天依蓝 3 暖橙
+    const val CUSTOM_ACCENT_THEME: Int = 0
+    const val CUSTOM_ACCENT_WHITE: Int = 1
+    const val CUSTOM_ACCENT_CYAN: Int = 2
+    const val CUSTOM_ACCENT_ORANGE: Int = 3
+
+    // 自定义锁屏：歌词 0 两行 1 单行 2 不显示
+    const val CUSTOM_LYRIC_TWO: Int = 0
+    const val CUSTOM_LYRIC_ONE: Int = 1
+    const val CUSTOM_LYRIC_NONE: Int = 2
+
+    // 自定义锁屏：对齐 0 居中 1 左对齐
+    const val CUSTOM_ALIGN_CENTER: Int = 0
+    const val CUSTOM_ALIGN_LEFT: Int = 1
 
     // 播放模式
     const val MODE_LOOP: Int = 1

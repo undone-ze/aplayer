@@ -31,6 +31,21 @@ object PrefKeys {
     /** 锁屏样式（仅 APlayer 锁屏生效） */
     const val LOCKSCREEN_STYLE = "lock_screen_style"
 
+    /** 自定义锁屏：背景 */
+    const val LOCKSCREEN_CUSTOM_BG = "lock_custom_bg"
+
+    /** 自定义锁屏：封面形状 */
+    const val LOCKSCREEN_CUSTOM_COVER = "lock_custom_cover"
+
+    /** 自定义锁屏：强调色 */
+    const val LOCKSCREEN_CUSTOM_ACCENT = "lock_custom_accent"
+
+    /** 自定义锁屏：歌词显示 */
+    const val LOCKSCREEN_CUSTOM_LYRIC = "lock_custom_lyric"
+
+    /** 自定义锁屏：对齐方式 */
+    const val LOCKSCREEN_CUSTOM_ALIGN = "lock_custom_align"
+
     /** 摇一摇 */
     const val SHAKE = "shake"
 

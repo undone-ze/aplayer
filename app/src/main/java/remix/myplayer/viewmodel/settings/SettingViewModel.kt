@@ -82,6 +82,11 @@ class SettingViewModel @Inject constructor(
       scanSize = settingPrefs.scanSize,
       lockScreen = settingPrefs.lockScreen,
       lockScreenStyle = settingPrefs.lockScreenStyle,
+      lockCustomBg = settingPrefs.lockCustomBg,
+      lockCustomCover = settingPrefs.lockCustomCover,
+      lockCustomAccent = settingPrefs.lockCustomAccent,
+      lockCustomLyric = settingPrefs.lockCustomLyric,
+      lockCustomAlign = settingPrefs.lockCustomAlign,
       manualScanFolder = settingPrefs.manualScanFolder,
       blacklist = settingPrefs.blacklist,
       deleteIds = settingPrefs.deleteIds,
@@ -199,6 +204,31 @@ class SettingViewModel @Inject constructor(
   fun setLockScreenStyle(style: Int) {
     settingPrefs.lockScreenStyle = style
     _settingsState.update { it.copy(common = it.common.copy(lockScreenStyle = style)) }
+  }
+
+  fun setLockCustomBg(value: Int) {
+    settingPrefs.lockCustomBg = value
+    _settingsState.update { it.copy(common = it.common.copy(lockCustomBg = value)) }
+  }
+
+  fun setLockCustomCover(value: Int) {
+    settingPrefs.lockCustomCover = value
+    _settingsState.update { it.copy(common = it.common.copy(lockCustomCover = value)) }
+  }
+
+  fun setLockCustomAccent(value: Int) {
+    settingPrefs.lockCustomAccent = value
+    _settingsState.update { it.copy(common = it.common.copy(lockCustomAccent = value)) }
+  }
+
+  fun setLockCustomLyric(value: Int) {
+    settingPrefs.lockCustomLyric = value
+    _settingsState.update { it.copy(common = it.common.copy(lockCustomLyric = value)) }
+  }
+
+  fun setLockCustomAlign(value: Int) {
+    settingPrefs.lockCustomAlign = value
+    _settingsState.update { it.copy(common = it.common.copy(lockCustomAlign = value)) }
   }
 
   fun setManualScanFolder(path: String) {

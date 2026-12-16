@@ -127,7 +127,19 @@ class LockScreenActivity : BaseMusicActivity() {
     setContent {
       val state by vm.playbackUiState.collectAsStateWithLifecycle()
       val currentLyricLine by lyricManager.currentNextLyricsLine.collectAsStateWithLifecycle()
-      LockScreen(state, currentLyricLine, lyricManager, settingPrefs.lockScreenStyle)
+      LockScreen(
+        state,
+        currentLyricLine,
+        lyricManager,
+        settingPrefs.lockScreenStyle,
+        CustomLockCfg(
+          bg = settingPrefs.lockCustomBg,
+          cover = settingPrefs.lockCustomCover,
+          accent = settingPrefs.lockCustomAccent,
+          lyric = settingPrefs.lockCustomLyric,
+          align = settingPrefs.lockCustomAlign
+        )
+      )
     }
 
     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O_MR1) {
@@ -153,7 +165,8 @@ private fun LockScreen(
   playbackUiState: PlaybackUiState,
   currentLyric: CurrentNextLyricsLine,
   lyricManager: LyricManager,
-  style: Int
+  style: Int,
+  customCfg: CustomLockCfg
 ) {
   val context = LocalContext.current
   val density = LocalDensity.current
@@ -256,13 +269,22 @@ private fun LockScreen(
     when (style) {
       SettingPrefs.LOCKSCREEN_STYLE_NETEASE -> NeteaseLockScreen(args)
       SettingPrefs.LOCKSCREEN_STYLE_QQ -> QqLockScreen(args, blurBitmap)
-      SettingPrefs.LOCKSCREEN_STYLE_CUSTOM -> CustomLockScreen(args, blurBitmap)
+      SettingPrefs.LOCKSCREEN_STYLE_CUSTOM -> CustomLockScreen(args, blurBitmap, customCfg)
       else -> KugouLockScreen(args, blurBitmap)
     }
   }
 }
 
 /* ------------------------------- 公共数据 ------------------------------- */
+
+/** 自定义锁屏的可调参数 */
+private data class CustomLockCfg(
+  val bg: Int,
+  val cover: Int,
+  val accent: Int,
+  val lyric: Int,
+  val align: Int
+)
 
 private data class LockArgs(
   val title: String,
@@ -752,82 +774,184 @@ private fun QqLockScreen(args: LockArgs, blur: Bitmap?) {
  * 进度条与播放键都用当前主题强调色。
  */
 @Composable
-private fun CustomLockScreen(args: LockArgs, blur: Bitmap?) {
-  blur?.let {
-    Image(
-      modifier = Modifier.fillMaxSize(),
-      contentScale = ContentScale.Crop,
-      alpha = 0.8f,
-      bitmap = it.asImageBitmap(),
-      contentDescription = null
-    )
+private fun CustomLockScreen(args: LockArgs, blur: Bitmap?, cfg: CustomLockCfg) {
+  val accent = when (cfg.accent) {
+    SettingPrefs.CUSTOM_ACCENT_WHITE -> Color(0xFFEDEDED)
+    SettingPrefs.CUSTOM_ACCENT_CYAN -> Color(0xFF66CCFF)
+    SettingPrefs.CUSTOM_ACCENT_ORANGE -> Color(0xFFFF9B4D)
+    else -> args.accent
   }
-  Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
-  Box(Modifier.fillMaxSize().background(args.accent.copy(alpha = 0.14f)))
+  val centered = cfg.align != SettingPrefs.CUSTOM_ALIGN_LEFT
+  val textAlign = if (centered) {
+    androidx.compose.ui.text.style.TextAlign.Center
+  } else {
+    androidx.compose.ui.text.style.TextAlign.Start
+  }
+  val lyricAlign = if (centered) {
+    remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_CENTER
+  } else {
+    remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_LEFT
+  }
+  val coverHidden = cfg.cover == SettingPrefs.CUSTOM_COVER_NONE
 
-  Column(
-    modifier = Modifier
+  Box(
+    Modifier
       .fillMaxSize()
-      .statusBarsPadding()
-      .navigationBarsPadding()
-      .padding(horizontal = 24.dp),
-    horizontalAlignment = Alignment.CenterHorizontally
+      .background(Color.Black)
   ) {
-    Spacer(Modifier.weight(1f))
+    when (cfg.bg) {
+      SettingPrefs.CUSTOM_BG_SOLID -> Unit
+      SettingPrefs.CUSTOM_BG_GRADIENT -> Box(
+        Modifier
+          .fillMaxSize()
+          .background(
+            Brush.verticalGradient(
+              listOf(accent.copy(alpha = 0.55f), Color.Black, Color.Black)
+            )
+          )
+      )
 
-    LockCover(
-      args,
-      Modifier
-        .size(220.dp)
-        .clip(RoundedCornerShape(20.dp))
-    )
+      else -> {
+        blur?.let {
+          Image(
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop,
+            alpha = 0.8f,
+            bitmap = it.asImageBitmap(),
+            contentDescription = null
+          )
+        }
+        Box(
+          Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.45f))
+        )
+        Box(
+          Modifier
+            .fillMaxSize()
+            .background(accent.copy(alpha = 0.12f))
+        )
+      }
+    }
 
-    Spacer(Modifier.height(30.dp))
-    Text(
-      args.title,
-      fontSize = 20.sp,
-      fontWeight = FontWeight.SemiBold,
-      color = Color.White,
-      maxLines = 1,
-      overflow = TextOverflow.Ellipsis
-    )
-    Spacer(Modifier.height(8.dp))
-    Text(
-      args.artist,
-      fontSize = 13.sp,
-      color = Color.White.copy(alpha = 0.65f),
-      maxLines = 1,
-      overflow = TextOverflow.Ellipsis
-    )
+    Column(
+      modifier = Modifier
+        .fillMaxSize()
+        .statusBarsPadding()
+        .navigationBarsPadding()
+        .padding(horizontal = if (centered) 24.dp else 28.dp),
+      horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
+    ) {
+      Spacer(Modifier.weight(1f))
 
-    Spacer(Modifier.height(28.dp))
-    LockLyric(
-      args,
-      sungColor = Color.White,
-      unSungColor = Color.White.copy(alpha = 0.45f),
-      secondColor = Color.White.copy(alpha = 0.75f),
-      fontSize = 16.sp
-    )
+      when (cfg.cover) {
+        SettingPrefs.CUSTOM_COVER_NONE -> Unit
+        SettingPrefs.CUSTOM_COVER_CIRCLE -> LockCover(
+          args,
+          Modifier
+            .size(232.dp)
+            .clip(CircleShape)
+        )
 
-    Spacer(Modifier.weight(1f))
+        SettingPrefs.CUSTOM_COVER_CARD -> LockCover(
+          args,
+          Modifier
+            .size(250.dp)
+            .clip(RoundedCornerShape(30.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(30.dp))
+        )
 
-    LockProgressBar(
-      args,
-      barColor = args.accent,
-      trackColor = Color.White.copy(alpha = 0.2f)
-    )
-    Spacer(Modifier.height(10.dp))
-    LockTimeRow(args)
+        else -> LockCover(
+          args,
+          Modifier
+            .size(220.dp)
+            .clip(RoundedCornerShape(20.dp))
+        )
+      }
 
-    Spacer(Modifier.height(22.dp))
-    LockControls(
-      args,
-      tint = Color.White,
-      playBg = args.accent,
-      playSize = 60.dp,
-      sideSize = 32.dp,
-      spacing = 48.dp
-    )
-    Spacer(Modifier.height(44.dp))
+      // 封面不显示时依旧静默加载一次，用于背景模糊
+      if (coverHidden) {
+        Box(
+          Modifier
+            .size(1.dp)
+            .graphicsLayer { alpha = 0f }
+        ) {
+          LockCover(args, Modifier.fillMaxSize())
+        }
+      }
+
+      Spacer(Modifier.height(if (coverHidden) 0.dp else 28.dp))
+
+      Text(
+        args.title,
+        fontSize = 21.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = Color.White,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = textAlign,
+        modifier = Modifier.fillMaxWidth()
+      )
+      Spacer(Modifier.height(8.dp))
+      Text(
+        args.artist,
+        fontSize = 13.sp,
+        color = Color.White.copy(alpha = 0.65f),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = textAlign,
+        modifier = Modifier.fillMaxWidth()
+      )
+
+      when (cfg.lyric) {
+        SettingPrefs.CUSTOM_LYRIC_NONE -> Spacer(Modifier.height(16.dp))
+
+        SettingPrefs.CUSTOM_LYRIC_ONE -> {
+          Spacer(Modifier.height(26.dp))
+          LyricSingleLine(
+            sungColor = Color.White,
+            unSungColor = Color.White.copy(alpha = 0.45f),
+            fontSize = 16.sp,
+            useShadow = false,
+            progress = args.lyricProgress,
+            line = args.currentLine,
+            modifier = Modifier.fillMaxWidth(),
+            align = lyricAlign
+          )
+        }
+
+        else -> {
+          Spacer(Modifier.height(26.dp))
+          LockLyric(
+            args,
+            sungColor = Color.White,
+            unSungColor = Color.White.copy(alpha = 0.45f),
+            secondColor = Color.White.copy(alpha = 0.75f),
+            fontSize = 16.sp
+          )
+        }
+      }
+
+      Spacer(Modifier.weight(1f))
+
+      LockProgressBar(
+        args,
+        barColor = accent,
+        trackColor = Color.White.copy(alpha = 0.2f)
+      )
+      Spacer(Modifier.height(10.dp))
+      LockTimeRow(args)
+
+      Spacer(Modifier.height(22.dp))
+      LockControls(
+        args,
+        tint = Color.White,
+        playBg = accent,
+        playSize = 60.dp,
+        sideSize = 32.dp,
+        spacing = 48.dp
+      )
+      Spacer(Modifier.height(44.dp))
+    }
   }
 }

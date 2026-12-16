@@ -83,5 +83,97 @@ fun LockScreenLogic() {
         settingVM.setLockScreenStyle(it)
       }
     )
+
+    // 仅「自定义」样式下提供可调项
+    if (selectStyle == SettingPrefs.LOCKSCREEN_STYLE_CUSTOM) {
+      ChoicePreference(
+        titleRes = R.string.lock_custom_bg,
+        itemRes = customBgRes,
+        selected = settingState.common.lockCustomBg,
+        onSelect = settingVM::setLockCustomBg
+      )
+      ChoicePreference(
+        titleRes = R.string.lock_custom_cover,
+        itemRes = customCoverRes,
+        selected = settingState.common.lockCustomCover,
+        onSelect = settingVM::setLockCustomCover
+      )
+      ChoicePreference(
+        titleRes = R.string.lock_custom_accent,
+        itemRes = customAccentRes,
+        selected = settingState.common.lockCustomAccent,
+        onSelect = settingVM::setLockCustomAccent
+      )
+      ChoicePreference(
+        titleRes = R.string.lock_custom_lyric,
+        itemRes = customLyricRes,
+        selected = settingState.common.lockCustomLyric,
+        onSelect = settingVM::setLockCustomLyric
+      )
+      ChoicePreference(
+        titleRes = R.string.lock_custom_align,
+        itemRes = customAlignRes,
+        selected = settingState.common.lockCustomAlign,
+        onSelect = settingVM::setLockCustomAlign
+      )
+    }
   }
+}
+
+private val customBgRes = listOf(
+  R.string.lock_bg_blur,
+  R.string.lock_bg_solid,
+  R.string.lock_bg_gradient
+)
+
+private val customCoverRes = listOf(
+  R.string.lock_cover_round,
+  R.string.lock_cover_circle,
+  R.string.lock_cover_card,
+  R.string.lock_cover_none
+)
+
+private val customAccentRes = listOf(
+  R.string.lock_accent_theme,
+  R.string.lock_accent_white,
+  R.string.lock_accent_cyan,
+  R.string.lock_accent_orange
+)
+
+private val customLyricRes = listOf(
+  R.string.lock_lyric_two,
+  R.string.lock_lyric_one,
+  R.string.lock_lyric_none
+)
+
+private val customAlignRes = listOf(
+  R.string.lock_align_center,
+  R.string.lock_align_left
+)
+
+/** 单选设置项：标题 + 当前值摘要，点击弹单选列表 */
+@Composable
+private fun ChoicePreference(
+  titleRes: Int,
+  itemRes: List<Int>,
+  selected: Int,
+  onSelect: (Int) -> Unit
+) {
+  val dialogState = rememberDialogState(false)
+  val index = selected.coerceIn(0, itemRes.lastIndex)
+  NormalPreference(stringResource(titleRes), content = stringResource(itemRes[index])) {
+    dialogState.show()
+  }
+  NormalDialog(
+    dialogState = dialogState,
+    titleRes = titleRes,
+    positiveRes = null,
+    negativeRes = null,
+    itemRes = itemRes,
+    itemsCallbackSingleChoice = ItemsCallbackSingleChoice(index) {
+      if (index != it) {
+        onSelect(it)
+      }
+    }
+  )
 }
