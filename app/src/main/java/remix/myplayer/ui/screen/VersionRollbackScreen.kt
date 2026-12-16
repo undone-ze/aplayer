@@ -62,6 +62,66 @@ private data class RollbackEntry(
 
 private val ROLLBACK_ENTRIES = listOf(
   RollbackEntry(
+    "2.1.56", 21452,
+    "桌面歌词悬浮窗宽度跟随内容 + 支持左右拖动",
+    "https://aka.doubaocdn.com/s/FOvIUMkg4g"
+  ),
+  RollbackEntry(
+    "2.1.55", 21451,
+    "播放页歌词点击热区收窄到歌词列",
+    "https://aka.doubaocdn.com/s/gIncztuNLY"
+  ),
+  RollbackEntry(
+    "2.1.54", 21450,
+    "锁屏四样式（酷狗/网易云/QQ/自定义）",
+    "https://aka.doubaocdn.com/s/S7yrd1nwBf"
+  ),
+  RollbackEntry(
+    "2.1.53", 21449,
+    "锁屏基础样式优化（白色矢量键/圆角封面/背景不拉伸）",
+    "https://aka.doubaocdn.com/s/Rk2lGOReVk"
+  ),
+  RollbackEntry(
+    "2.1.52", 21448,
+    "划掉后台续播不再覆盖手动暂停",
+    "https://aka.doubaocdn.com/s/fEmsuGKFYq"
+  ),
+  RollbackEntry(
+    "2.1.51", 21447,
+    "启动诊断日志（版本/机型/保活开关）",
+    "https://aka.doubaocdn.com/s/CEcJenVfwK"
+  ),
+  RollbackEntry(
+    "2.1.50", 21446,
+    "前台服务状态竞态修复",
+    "https://aka.doubaocdn.com/s/9ENeqOeu8X"
+  ),
+  RollbackEntry(
+    "2.1.49", 21445,
+    "诊断日志导出 + 续播加固",
+    "https://aka.doubaocdn.com/s/rFkPenNDl7"
+  ),
+  RollbackEntry(
+    "2.1.48", 21444,
+    "前台服务进入加固",
+    "https://aka.doubaocdn.com/s/0ScLFoHU68"
+  ),
+  RollbackEntry(
+    "2.1.47", 21443,
+    "划掉后台续播闹钟兜底",
+    "https://aka.doubaocdn.com/s/AscANMlyvC"
+  ),
+  RollbackEntry(
+    "2.1.46", 21442,
+    "划掉后台续播加固",
+    "https://aka.doubaocdn.com/s/avjclY8JUc"
+  ),
+  RollbackEntry(
+    "2.1.45", 21441,
+    "划掉最近任务后继续播放",
+    "https://aka.doubaocdn.com/s/J9FkuV71Uq"
+  ),
+  RollbackEntry(
     "2.1.11", 21407,
     "硬解兼容修复（24/32bit PCM）+ 均衡器真正生效 + .lrc 歌词导入",
     "https://aka.doubaocdn.com/s/vSyHKpl2ef"

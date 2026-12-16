@@ -11,15 +11,18 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,14 +45,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -60,10 +66,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
 import coil3.toBitmap
 import remix.myplayer.ui.widget.library.rememberCoverRequest
 import remix.myplayer.R
 import remix.myplayer.lyric.CurrentNextLyricsLine
+import remix.myplayer.lyric.LyricLine
 import remix.myplayer.lyric.LyricManager
 import remix.myplayer.service.Command
 import remix.myplayer.service.MusicService
@@ -162,26 +170,6 @@ private fun LockScreen(
     speed = playbackState.speed
   )
 
-  val theme = LocalTheme.current
-  val spec = when (style) {
-    SettingPrefs.LOCKSCREEN_STYLE_NETEASE -> LockScreenSpec(
-      solidBg = Color(0xFF1A1A1A), circle = true,
-      accent = Color(0xFFE60026), coverSize = 230.dp, centerFilled = true
-    )
-    SettingPrefs.LOCKSCREEN_STYLE_QQ -> LockScreenSpec(
-      solidBg = Color.Black, circle = false,
-      accent = Color(0xFF31C27C), coverSize = 220.dp, centerFilled = true
-    )
-    SettingPrefs.LOCKSCREEN_STYLE_CUSTOM -> LockScreenSpec(
-      solidBg = null, circle = false,
-      accent = theme.primary, coverSize = 220.dp, centerFilled = false
-    )
-    else -> LockScreenSpec(
-      solidBg = null, circle = false,
-      accent = Color.White, coverSize = 220.dp, centerFilled = false
-    )
-  }
-
   Box(
     modifier = Modifier
       .fillMaxSize()
@@ -189,7 +177,7 @@ private fun LockScreen(
       .offset(x = with(density) { offsetX.value.toDp() })
       .pointerInput(Unit) {
         detectHorizontalDragGestures(
-          onHorizontalDrag = { change, amount ->
+          onHorizontalDrag = { _, amount ->
             val newOffset = offsetX.value + amount
             if (newOffset >= 0f || offsetX.value > 0f) {
               scope.launch {
@@ -198,22 +186,15 @@ private fun LockScreen(
             }
           },
           onDragStart = {
-            scope.launch {
-              offsetX.stop()
-            }
+            scope.launch { offsetX.stop() }
           },
           onDragEnd = {
             scope.launch {
-              // 判断是否超过屏幕宽度的 25%
+              // 超过屏幕宽 25% 视为关闭，否则回弹
               if (offsetX.value > screenWidth * 0.25f) {
-                // 滑动距离足够，关闭 Activity
                 (context as? LockScreenActivity)?.finish()
               } else {
-                // 滑动距离不够，回到初始位置
-                offsetX.animateTo(
-                  targetValue = 0f,
-                  animationSpec = tween(durationMillis = 300)
-                )
+                offsetX.animateTo(0f, tween(durationMillis = 300))
               }
             }
           }
@@ -225,204 +206,628 @@ private fun LockScreen(
     }
     val coverRequest = rememberCoverRequest(playbackUiState.song, allowHardware = false)
     var coverBitmap: Bitmap? by remember(coverRequest) { mutableStateOf(null) }
-    var blurBitmap: Bitmap? by remember {
-      mutableStateOf(null)
-    }
+    var blurBitmap: Bitmap? by remember { mutableStateOf(null) }
 
     LaunchedEffect(coverBitmap, coverRequest) {
       val bitmap = coverBitmap ?: defaultBitmap
-      val blur = withContext(Dispatchers.Default) {
+      blurBitmap = withContext(Dispatchers.Default) {
         StackBlurManager(bitmap).processNatively(40)
       }
-      blurBitmap = blur
     }
 
-    if (spec.solidBg != null) {
-      Box(Modifier.fillMaxSize().background(spec.solidBg))
-    } else {
-      blurBitmap?.let {
-        Image(
-          modifier = Modifier
-            .fillMaxSize(),
-          contentScale = ContentScale.Crop,
-          alpha = 0.75f,
-          bitmap = it.asImageBitmap(),
-          contentDescription = ""
+    val currentLine = currentLyric.currentLine
+    val args = LockArgs(
+      title = playbackUiState.song.title,
+      artist = playbackUiState.song.artist,
+      isPlaying = playbackUiState.isPlaying,
+      position = smoothPosition,
+      duration = progressState.duration,
+      request = coverRequest,
+      currentLine = currentLine,
+      nextLine = currentLyric.nextLine,
+      lyricProgress = if (currentLine != null) {
+        LyricManager.computeLineProgress(
+          line = currentLine,
+          time = smoothPosition + lyricManager.offset,
+          endTime = currentLyric.nextLine?.time ?: (progressState.duration + lyricManager.offset)
         )
-        // 暗色蒙版，保证白字和白色控件在任何封面下都看得清
-        Box(
-          modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.35f))
+      } else {
+        null
+      },
+      accent = LocalTheme.current.primary,
+      onCover = { coverBitmap = it },
+      onPrev = {
+        sendLocalBroadcast(
+          Intent(MusicService.ACTION_CMD).putExtra(EXTRA_COMMAND, Command.SKIP_TO_PREVIOUS)
         )
-      }
-    }
-
-    Column(
-      modifier = Modifier
-        .fillMaxSize()
-        .statusBarsPadding()
-        .navigationBarsPadding(),
-      horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.Center
-    ) {
-      AsyncImage(
-        model = coverRequest,
-        contentDescription = "LockScreenCover",
-        placeholder = painterResource(LocalTheme.current.albumPlaceHolder),
-        error = painterResource(LocalTheme.current.albumPlaceHolder),
-        onSuccess = { coverBitmap = it.result.image.toBitmap() },
-        onError = { coverBitmap = null },
-        modifier = Modifier
-          .clip(if (spec.circle) CircleShape else RoundedCornerShape(20.dp))
-          .size(spec.coverSize)
-      )
-
-      Text(
-        playbackUiState.song.title,
-        modifier = Modifier
-          .padding(top = 36.dp)
-          .padding(horizontal = 10.dp),
-        fontSize = 20.sp,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        color = Color.White
-      )
-
-      Text(
-        playbackUiState.song.artist,
-        modifier = Modifier
-          .padding(top = 12.dp)
-          .padding(horizontal = 10.dp),
-        fontSize = 14.sp,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        color = Color.White.copy(alpha = 0.7f)
-      )
-
-      Row(
-        modifier = Modifier.padding(30.dp),
-        horizontalArrangement = Arrangement.spacedBy(36.dp),
-        verticalAlignment = Alignment.CenterVertically
-      ) {
-        Icon(
-          painter = painterResource(R.drawable.ic_skip_previous_black_24dp),
-          contentDescription = "上一首",
-          tint = Color.White,
-          modifier = Modifier
-            .size(36.dp)
-            .clickableWithoutRipple {
-              sendLocalBroadcast(
-                Intent(MusicService.ACTION_CMD)
-                  .putExtra(EXTRA_COMMAND, Command.SKIP_TO_PREVIOUS)
-              )
-            }
+      },
+      onPlayPause = {
+        sendLocalBroadcast(
+          Intent(MusicService.ACTION_CMD).putExtra(EXTRA_COMMAND, Command.PLAY_PAUSE)
         )
-
-        if (spec.centerFilled) {
-          Box(
-            modifier = Modifier
-              .size(64.dp)
-              .clip(CircleShape)
-              .background(spec.accent)
-              .clickableWithoutRipple {
-                sendLocalBroadcast(
-                  Intent(MusicService.ACTION_CMD)
-                    .putExtra(EXTRA_COMMAND, Command.PLAY_PAUSE)
-                )
-              },
-            contentAlignment = Alignment.Center
-          ) {
-            Icon(
-              painter = painterResource(
-                if (playbackUiState.isPlaying) R.drawable.ic_pause_black_24dp
-                else R.drawable.ic_play_arrow_black_24dp
-              ),
-              contentDescription = "播放/暂停",
-              tint = Color.White,
-              modifier = Modifier.size(32.dp)
-            )
-          }
-        } else {
-          Icon(
-            painter = painterResource(
-              if (playbackUiState.isPlaying) R.drawable.ic_pause_black_24dp
-              else R.drawable.ic_play_arrow_black_24dp
-            ),
-            contentDescription = "播放/暂停",
-            tint = spec.accent,
-            modifier = Modifier
-              .size(52.dp)
-              .clickableWithoutRipple {
-                sendLocalBroadcast(
-                  Intent(MusicService.ACTION_CMD)
-                    .putExtra(EXTRA_COMMAND, Command.PLAY_PAUSE)
-                )
-              }
-          )
-        }
-
-        Icon(
-          painter = painterResource(R.drawable.ic_skip_next_black_24dp),
-          contentDescription = "下一首",
-          tint = Color.White,
-          modifier = Modifier
-            .size(36.dp)
-            .clickableWithoutRipple {
-              sendLocalBroadcast(
-                Intent(MusicService.ACTION_CMD)
-                  .putExtra(EXTRA_COMMAND, Command.SKIP_TO_NEXT)
-              )
-            }
+      },
+      onNext = {
+        sendLocalBroadcast(
+          Intent(MusicService.ACTION_CMD).putExtra(EXTRA_COMMAND, Command.SKIP_TO_NEXT)
         )
       }
+    )
 
-      Column(
-        modifier = Modifier
-          .padding(top = 40.dp)
-          .padding(12.dp)
-          .fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
-      ) {
-        val currentLine = currentLyric.currentLine
-        LyricSingleLine(
-          sungColor = Color.White,
-          unSungColor = Color.White.copy(alpha = 0.45f),
-          fontSize = 16.sp,
-          useShadow = false,
-          progress = if (currentLine != null) {
-            LyricManager.computeLineProgress(
-              line = currentLine,
-              time = smoothPosition + lyricManager.offset,
-              endTime = currentLyric.nextLine?.time ?: (progressState.duration + lyricManager.offset)
-            )
-          } else {
-            null
-          },
-          line = currentLine
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        val secondLine = if (!currentLine?.translation.isNullOrBlank()) {
-          currentLine.translation!!
-        } else {
-          currentLyric.nextLine?.content ?: ""
-        }
-        Text(
-          secondLine,
-          fontSize = 16.sp,
-          color = Color.White.copy(alpha = 0.85f),
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis
-        )
-      }
+    when (style) {
+      SettingPrefs.LOCKSCREEN_STYLE_NETEASE -> NeteaseLockScreen(args)
+      SettingPrefs.LOCKSCREEN_STYLE_QQ -> QqLockScreen(args, blurBitmap)
+      SettingPrefs.LOCKSCREEN_STYLE_CUSTOM -> CustomLockScreen(args, blurBitmap)
+      else -> KugouLockScreen(args, blurBitmap)
     }
   }
 }
 
-private data class LockScreenSpec(
-  val solidBg: Color?,
-  val circle: Boolean,
+/* ------------------------------- 公共数据 ------------------------------- */
+
+private data class LockArgs(
+  val title: String,
+  val artist: String,
+  val isPlaying: Boolean,
+  val position: Long,
+  val duration: Long,
+  val request: ImageRequest,
+  val currentLine: LyricLine?,
+  val nextLine: LyricLine?,
+  val lyricProgress: Double?,
   val accent: Color,
-  val coverSize: Dp,
-  val centerFilled: Boolean
+  val onCover: (Bitmap?) -> Unit,
+  val onPrev: () -> Unit,
+  val onPlayPause: () -> Unit,
+  val onNext: () -> Unit
 )
+
+private fun fmtTime(ms: Long): String {
+  val total = (if (ms > 0) ms else 0L) / 1000L
+  return "${total / 60}:${(total % 60).toString().padStart(2, '0')}"
+}
+
+/** 第二行：优先翻译，没有就显示下一句 */
+private fun LockArgs.secondLine(): String {
+  val t = currentLine?.translation
+  return if (!t.isNullOrBlank()) t else (nextLine?.content ?: "")
+}
+
+@Composable
+private fun LockCover(
+  args: LockArgs,
+  modifier: Modifier = Modifier
+) {
+  AsyncImage(
+    model = args.request,
+    contentDescription = "LockScreenCover",
+    placeholder = painterResource(LocalTheme.current.albumPlaceHolder),
+    error = painterResource(LocalTheme.current.albumPlaceHolder),
+    onSuccess = { args.onCover(it.result.image.toBitmap()) },
+    onError = { args.onCover(null) },
+    modifier = modifier
+  )
+}
+
+@Composable
+private fun LockProgressBar(
+  args: LockArgs,
+  barColor: Color,
+  trackColor: Color,
+  modifier: Modifier = Modifier,
+  height: Dp = 3.dp
+) {
+  val fraction = if (args.duration > 0L) {
+    (args.position.toFloat() / args.duration.toFloat()).coerceIn(0f, 1f)
+  } else {
+    0f
+  }
+  Box(
+    modifier = modifier
+      .fillMaxWidth()
+      .height(height)
+      .clip(CircleShape)
+      .background(trackColor)
+  ) {
+    Box(
+      modifier = Modifier
+        .fillMaxHeight()
+        .fillMaxWidth(fraction)
+        .background(barColor)
+    )
+  }
+}
+
+@Composable
+private fun LockTimeRow(
+  args: LockArgs,
+  modifier: Modifier = Modifier,
+  color: Color = Color.White.copy(alpha = 0.55f)
+) {
+  Row(
+    modifier = modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.SpaceBetween
+  ) {
+    Text(fmtTime(args.position), fontSize = 11.sp, color = color)
+    Text(fmtTime(args.duration), fontSize = 11.sp, color = color)
+  }
+}
+
+/**
+ * 控制键。tint 为图标颜色；playBg 非空时中央键为填充圆，否则为描边/纯图标。
+ */
+@Composable
+private fun LockControls(
+  args: LockArgs,
+  tint: Color,
+  playBg: Color? = null,
+  playBorder: Color? = null,
+  playSize: Dp = 56.dp,
+  sideSize: Dp = 32.dp,
+  spacing: Dp = 44.dp
+) {
+  Row(
+    horizontalArrangement = Arrangement.spacedBy(spacing),
+    verticalAlignment = Alignment.CenterVertically
+  ) {
+    Icon(
+      painter = painterResource(R.drawable.ic_skip_previous_black_24dp),
+      contentDescription = "上一首",
+      tint = tint,
+      modifier = Modifier
+        .size(sideSize)
+        .clickableWithoutRipple { args.onPrev() }
+    )
+
+    Box(
+      modifier = Modifier
+        .size(playSize)
+        .clip(CircleShape)
+        .then(if (playBg != null) Modifier.background(playBg) else Modifier)
+        .then(
+          if (playBorder != null) {
+            Modifier.border(1.5.dp, playBorder, CircleShape)
+          } else {
+            Modifier
+          }
+        )
+        .clickableWithoutRipple { args.onPlayPause() },
+      contentAlignment = Alignment.Center
+    ) {
+      Icon(
+        painter = painterResource(
+          if (args.isPlaying) R.drawable.ic_pause_black_24dp
+          else R.drawable.ic_play_arrow_black_24dp
+        ),
+        contentDescription = "播放/暂停",
+        tint = if (playBg != null) Color.White else tint,
+        modifier = Modifier.size(playSize * 0.52f)
+      )
+    }
+
+    Icon(
+      painter = painterResource(R.drawable.ic_skip_next_black_24dp),
+      contentDescription = "下一首",
+      tint = tint,
+      modifier = Modifier
+        .size(sideSize)
+        .clickableWithoutRipple { args.onNext() }
+    )
+  }
+}
+
+@Composable
+private fun LockLyric(
+  args: LockArgs,
+  sungColor: Color,
+  unSungColor: Color,
+  secondColor: Color,
+  fontSize: androidx.compose.ui.unit.TextUnit = 16.sp
+) {
+  val line = args.currentLine
+  LyricSingleLine(
+    sungColor = sungColor,
+    unSungColor = unSungColor,
+    fontSize = fontSize,
+    useShadow = false,
+    progress = args.lyricProgress,
+    line = line,
+    modifier = Modifier.fillMaxWidth()
+  )
+  Spacer(modifier = Modifier.height(8.dp))
+  Text(
+    args.secondLine(),
+    fontSize = fontSize,
+    color = secondColor,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+    modifier = Modifier.fillMaxWidth()
+  )
+}
+
+/* ------------------------------- 酷狗经典 ------------------------------- */
+
+/**
+ * 酷狗经典：模糊封面打底 + 深色蒙版，顶部歌名、中部方形小圆角封面，
+ * 封面下方两行歌词，底部细进度条与白色描边播放键。
+ */
+@Composable
+private fun KugouLockScreen(args: LockArgs, blur: Bitmap?) {
+  blur?.let {
+    Image(
+      modifier = Modifier.fillMaxSize(),
+      contentScale = ContentScale.Crop,
+      alpha = 0.85f,
+      bitmap = it.asImageBitmap(),
+      contentDescription = null
+    )
+  }
+  Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
+
+  Column(
+    modifier = Modifier
+      .fillMaxSize()
+      .statusBarsPadding()
+      .navigationBarsPadding()
+      .padding(horizontal = 24.dp),
+    horizontalAlignment = Alignment.CenterHorizontally
+  ) {
+    Spacer(Modifier.weight(1f))
+
+    Text(
+      args.title,
+      fontSize = 19.sp,
+      fontWeight = FontWeight.SemiBold,
+      color = Color.White,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis
+    )
+    Spacer(Modifier.height(6.dp))
+    Text(
+      args.artist,
+      fontSize = 13.sp,
+      color = Color.White.copy(alpha = 0.6f),
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis
+    )
+    Spacer(Modifier.height(24.dp))
+
+    Box(
+      modifier = Modifier
+        .size(236.dp)
+        .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(8.dp))
+        .padding(1.dp)
+    ) {
+      LockCover(args, Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)))
+    }
+
+    Spacer(Modifier.height(26.dp))
+    LockLyric(
+      args,
+      sungColor = Color.White,
+      unSungColor = Color.White.copy(alpha = 0.45f),
+      secondColor = Color.White.copy(alpha = 0.75f),
+      fontSize = 15.sp
+    )
+
+    Spacer(Modifier.weight(1f))
+
+    LockProgressBar(
+      args,
+      barColor = Color.White,
+      trackColor = Color.White.copy(alpha = 0.22f),
+      modifier = Modifier.padding(horizontal = 8.dp)
+    )
+    Spacer(Modifier.height(10.dp))
+    LockTimeRow(args, modifier = Modifier.padding(horizontal = 8.dp))
+
+    Spacer(Modifier.height(22.dp))
+    LockControls(
+      args,
+      tint = Color.White,
+      playBorder = Color.White.copy(alpha = 0.85f),
+      playSize = 60.dp,
+      sideSize = 30.dp
+    )
+    Spacer(Modifier.height(44.dp))
+  }
+}
+
+/* ------------------------------ 网易云经典 ------------------------------ */
+
+/**
+ * 网易云经典：纯黑底 + 中央圆形黑胶唱片（播放时缓慢旋转），
+ * 下方歌名歌手与单行歌词，红色细进度条，白色描边控制键。
+ */
+@Composable
+private fun NeteaseLockScreen(args: LockArgs) {
+  val neteaseRed = Color(0xFFE03C3C)
+  Box(Modifier.fillMaxSize().background(Color.Black))
+
+  val angle = remember { Animatable(0f) }
+  LaunchedEffect(args.isPlaying) {
+    if (!args.isPlaying) return@LaunchedEffect
+    while (true) {
+      angle.animateTo(
+        targetValue = angle.value + 360f,
+        animationSpec = tween(durationMillis = 24000, easing = LinearEasing)
+      )
+      angle.snapTo(angle.value - 360f)
+    }
+  }
+
+  Column(
+    modifier = Modifier
+      .fillMaxSize()
+      .statusBarsPadding()
+      .navigationBarsPadding()
+      .padding(horizontal = 24.dp),
+    horizontalAlignment = Alignment.CenterHorizontally
+  ) {
+    Spacer(Modifier.weight(1f))
+
+    Box(
+      modifier = Modifier
+        .size(296.dp)
+        .graphicsLayer { rotationZ = angle.value },
+      contentAlignment = Alignment.Center
+    ) {
+      Box(Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFF171717)))
+      Box(
+        Modifier
+          .size(272.dp)
+          .border(1.dp, Color.White.copy(alpha = 0.05f), CircleShape)
+      )
+      Box(
+        Modifier
+          .size(246.dp)
+          .border(1.dp, Color.White.copy(alpha = 0.05f), CircleShape)
+      )
+      Box(Modifier.size(222.dp).clip(CircleShape).background(Color(0xFF0C0C0C)))
+      LockCover(args, Modifier.size(204.dp).clip(CircleShape))
+      // 中心轴孔
+      Box(Modifier.size(10.dp).clip(CircleShape).background(Color.Black))
+    }
+
+    Spacer(Modifier.height(30.dp))
+    Text(
+      args.title,
+      fontSize = 17.sp,
+      color = Color.White,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis
+    )
+    Spacer(Modifier.height(6.dp))
+    Text(
+      args.artist,
+      fontSize = 13.sp,
+      color = Color.White.copy(alpha = 0.5f),
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis
+    )
+
+    Spacer(Modifier.height(30.dp))
+    LockLyric(
+      args,
+      sungColor = neteaseRed,
+      unSungColor = Color.White.copy(alpha = 0.85f),
+      secondColor = Color.White.copy(alpha = 0.5f),
+      fontSize = 16.sp
+    )
+
+    Spacer(Modifier.weight(1f))
+
+    LockProgressBar(
+      args,
+      barColor = neteaseRed,
+      trackColor = Color.White.copy(alpha = 0.18f),
+      modifier = Modifier.padding(horizontal = 4.dp)
+    )
+    Spacer(Modifier.height(10.dp))
+    LockTimeRow(args, modifier = Modifier.padding(horizontal = 4.dp))
+
+    Spacer(Modifier.height(22.dp))
+    LockControls(
+      args,
+      tint = Color.White,
+      playSize = 58.dp,
+      sideSize = 32.dp,
+      spacing = 52.dp
+    )
+    Spacer(Modifier.height(44.dp))
+  }
+}
+
+/* ----------------------------- QQ 音乐经典 ----------------------------- */
+
+/**
+ * QQ 音乐经典：封面色顶部渐变到底部纯黑，左对齐信息区，
+ * 下方两行歌词，绿色细进度条与绿色填充播放键。
+ */
+@Composable
+private fun QqLockScreen(args: LockArgs, blur: Bitmap?) {
+  val qqGreen = Color(0xFF31C27C)
+  Box(Modifier.fillMaxSize().background(Color.Black))
+  blur?.let {
+    Image(
+      modifier = Modifier.fillMaxSize(),
+      contentScale = ContentScale.Crop,
+      alpha = 0.5f,
+      bitmap = it.asImageBitmap(),
+      contentDescription = null
+    )
+  }
+  Box(
+    modifier = Modifier
+      .fillMaxSize()
+      .background(
+        Brush.verticalGradient(
+          listOf(
+            Color.Black.copy(alpha = 0.35f),
+            Color.Black.copy(alpha = 0.85f),
+            Color.Black
+          )
+        )
+      )
+  )
+
+  Column(
+    modifier = Modifier
+      .fillMaxSize()
+      .statusBarsPadding()
+      .navigationBarsPadding()
+      .padding(horizontal = 28.dp)
+  ) {
+    Spacer(Modifier.weight(0.8f))
+
+    Text(
+      "正在播放",
+      fontSize = 11.sp,
+      color = qqGreen,
+      letterSpacing = 1.sp
+    )
+    Spacer(Modifier.height(12.dp))
+
+    LockCover(
+      args,
+      Modifier
+        .size(200.dp)
+        .clip(RoundedCornerShape(14.dp))
+    )
+
+    Spacer(Modifier.height(20.dp))
+    Text(
+      args.title,
+      fontSize = 21.sp,
+      fontWeight = FontWeight.SemiBold,
+      color = Color.White,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis
+    )
+    Spacer(Modifier.height(8.dp))
+    Text(
+      args.artist,
+      fontSize = 13.sp,
+      color = Color.White.copy(alpha = 0.55f),
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis
+    )
+
+    Spacer(Modifier.weight(0.5f))
+    LockLyric(
+      args,
+      sungColor = Color.White,
+      unSungColor = Color.White.copy(alpha = 0.4f),
+      secondColor = qqGreen.copy(alpha = 0.85f),
+      fontSize = 16.sp
+    )
+
+    Spacer(Modifier.weight(1f))
+
+    LockProgressBar(
+      args,
+      barColor = qqGreen,
+      trackColor = Color.White.copy(alpha = 0.18f)
+    )
+    Spacer(Modifier.height(10.dp))
+    LockTimeRow(args)
+
+    Spacer(Modifier.height(22.dp))
+    LockControls(
+      args,
+      tint = Color.White,
+      playBg = qqGreen,
+      playSize = 58.dp,
+      sideSize = 32.dp,
+      spacing = 48.dp
+    )
+    Spacer(Modifier.height(44.dp))
+  }
+}
+
+/* -------------------------------- 自定义 -------------------------------- */
+
+/**
+ * 自定义：模糊封面 + 主题色薄蒙版，大圆角方形封面，
+ * 进度条与播放键都用当前主题强调色。
+ */
+@Composable
+private fun CustomLockScreen(args: LockArgs, blur: Bitmap?) {
+  blur?.let {
+    Image(
+      modifier = Modifier.fillMaxSize(),
+      contentScale = ContentScale.Crop,
+      alpha = 0.8f,
+      bitmap = it.asImageBitmap(),
+      contentDescription = null
+    )
+  }
+  Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
+  Box(Modifier.fillMaxSize().background(args.accent.copy(alpha = 0.14f)))
+
+  Column(
+    modifier = Modifier
+      .fillMaxSize()
+      .statusBarsPadding()
+      .navigationBarsPadding()
+      .padding(horizontal = 24.dp),
+    horizontalAlignment = Alignment.CenterHorizontally
+  ) {
+    Spacer(Modifier.weight(1f))
+
+    LockCover(
+      args,
+      Modifier
+        .size(220.dp)
+        .clip(RoundedCornerShape(20.dp))
+    )
+
+    Spacer(Modifier.height(30.dp))
+    Text(
+      args.title,
+      fontSize = 20.sp,
+      fontWeight = FontWeight.SemiBold,
+      color = Color.White,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis
+    )
+    Spacer(Modifier.height(8.dp))
+    Text(
+      args.artist,
+      fontSize = 13.sp,
+      color = Color.White.copy(alpha = 0.65f),
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis
+    )
+
+    Spacer(Modifier.height(28.dp))
+    LockLyric(
+      args,
+      sungColor = Color.White,
+      unSungColor = Color.White.copy(alpha = 0.45f),
+      secondColor = Color.White.copy(alpha = 0.75f),
+      fontSize = 16.sp
+    )
+
+    Spacer(Modifier.weight(1f))
+
+    LockProgressBar(
+      args,
+      barColor = args.accent,
+      trackColor = Color.White.copy(alpha = 0.2f)
+    )
+    Spacer(Modifier.height(10.dp))
+    LockTimeRow(args)
+
+    Spacer(Modifier.height(22.dp))
+    LockControls(
+      args,
+      tint = Color.White,
+      playBg = args.accent,
+      playSize = 60.dp,
+      sideSize = 32.dp,
+      spacing = 48.dp
+    )
+    Spacer(Modifier.height(44.dp))
+  }
+}
