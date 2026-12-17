@@ -62,6 +62,11 @@ private data class RollbackEntry(
 
 private val ROLLBACK_ENTRIES = listOf(
   RollbackEntry(
+    "2.1.60", 21456,
+    "锁屏右滑关闭优化（后已取消该改动）",
+    "https://aka.doubaocdn.com/s/liywpEIEVu"
+  ),
+  RollbackEntry(
     "2.1.59", 21455,
     "锁屏歌词可点跳转、行数可选全部、播放模式键",
     "https://aka.doubaocdn.com/s/Jf3gmYlJDs"
