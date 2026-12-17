@@ -10,6 +10,7 @@ data class CommonSettings(
   val scanSize: Int,
   val lockScreen: Int,
   val lockScreenStyle: Int,
+  val lockScreenLyric: Int,
   val lockCustomBg: Int,
   val lockCustomCover: Int,
   val lockCustomAccent: Int,

@@ -31,6 +31,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -127,16 +130,18 @@ class LockScreenActivity : BaseMusicActivity() {
     setContent {
       val state by vm.playbackUiState.collectAsStateWithLifecycle()
       val currentLyricLine by lyricManager.currentNextLyricsLine.collectAsStateWithLifecycle()
+      val allLyrics by lyricManager.lyricsFlow.collectAsStateWithLifecycle()
       LockScreen(
         state,
         currentLyricLine,
+        allLyrics.orEmpty(),
         lyricManager,
         settingPrefs.lockScreenStyle,
+        settingPrefs.lockScreenLyric,
         CustomLockCfg(
           bg = settingPrefs.lockCustomBg,
           cover = settingPrefs.lockCustomCover,
           accent = settingPrefs.lockCustomAccent,
-          lyric = settingPrefs.lockCustomLyric,
           align = settingPrefs.lockCustomAlign
         )
       )
@@ -164,8 +169,10 @@ class LockScreenActivity : BaseMusicActivity() {
 private fun LockScreen(
   playbackUiState: PlaybackUiState,
   currentLyric: CurrentNextLyricsLine,
+  allLyrics: List<LyricLine>,
   lyricManager: LyricManager,
   style: Int,
+  lyricMode: Int,
   customCfg: CustomLockCfg
 ) {
   val context = LocalContext.current
@@ -248,6 +255,28 @@ private fun LockScreen(
         null
       },
       accent = LocalTheme.current.primary,
+      allLyrics = allLyrics,
+      currentIndex = if (currentLine == null) {
+        -1
+      } else {
+        allLyrics.indexOfFirst { it === currentLine }
+          .let { if (it >= 0) it else allLyrics.indexOfFirst { l -> l.time == currentLine.time } }
+      },
+      playMode = playbackState.playMode,
+      lyricMode = lyricMode,
+      onSeek = { time ->
+        val target = (time - lyricManager.offset).coerceAtLeast(0L)
+        sendLocalBroadcast(
+          Intent(MusicService.ACTION_CMD)
+            .putExtra(EXTRA_COMMAND, Command.SEEK_TO)
+            .putExtra(MusicService.EXTRA_PROGRESS, target)
+        )
+      },
+      onChangeMode = {
+        sendLocalBroadcast(
+          Intent(MusicService.ACTION_CMD).putExtra(EXTRA_COMMAND, Command.CHANGE_MODEL)
+        )
+      },
       onCover = { coverBitmap = it },
       onPrev = {
         sendLocalBroadcast(
@@ -282,7 +311,6 @@ private data class CustomLockCfg(
   val bg: Int,
   val cover: Int,
   val accent: Int,
-  val lyric: Int,
   val align: Int
 )
 
@@ -297,6 +325,12 @@ private data class LockArgs(
   val nextLine: LyricLine?,
   val lyricProgress: Double?,
   val accent: Color,
+  val allLyrics: List<LyricLine>,
+  val currentIndex: Int,
+  val playMode: Int,
+  val lyricMode: Int,
+  val onSeek: (Long) -> Unit,
+  val onChangeMode: () -> Unit,
   val onCover: (Bitmap?) -> Unit,
   val onPrev: () -> Unit,
   val onPlayPause: () -> Unit,
@@ -388,9 +422,18 @@ private fun LockControls(
   spacing: Dp = 44.dp
 ) {
   Row(
-    horizontalArrangement = Arrangement.spacedBy(spacing),
+    horizontalArrangement = Arrangement.spacedBy(minOf(spacing, 26.dp)),
     verticalAlignment = Alignment.CenterVertically
   ) {
+    Icon(
+      painter = painterResource(playModeIcon(args.playMode)),
+      contentDescription = "播放模式",
+      tint = tint.copy(alpha = 0.85f),
+      modifier = Modifier
+        .size(sideSize * 0.9f)
+        .clickableWithoutRipple { args.onChangeMode() }
+    )
+
     Icon(
       painter = painterResource(R.drawable.ic_skip_previous_black_24dp),
       contentDescription = "上一首",
@@ -443,28 +486,155 @@ private fun LockLyric(
   sungColor: Color,
   unSungColor: Color,
   secondColor: Color,
-  fontSize: androidx.compose.ui.unit.TextUnit = 16.sp
+  fontSize: androidx.compose.ui.unit.TextUnit = 16.sp,
+  align: Int = remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_CENTER
 ) {
-  val line = args.currentLine
-  LyricSingleLine(
-    sungColor = sungColor,
-    unSungColor = unSungColor,
-    fontSize = fontSize,
-    useShadow = false,
-    progress = args.lyricProgress,
-    line = line,
-    modifier = Modifier.fillMaxWidth()
-  )
-  Spacer(modifier = Modifier.height(8.dp))
-  Text(
-    args.secondLine(),
-    fontSize = fontSize,
-    color = secondColor,
-    maxLines = 1,
-    overflow = TextOverflow.Ellipsis,
-    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-    modifier = Modifier.fillMaxWidth()
-  )
+  val alignLeft = align == remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_LEFT
+  val textAlign = if (alignLeft) {
+    androidx.compose.ui.text.style.TextAlign.Start
+  } else {
+    androidx.compose.ui.text.style.TextAlign.Center
+  }
+
+  when (args.lyricMode) {
+    SettingPrefs.LOCK_LYRIC_NONE -> Unit
+
+    SettingPrefs.LOCK_LYRIC_ALL -> LockFullLyric(
+      args = args,
+      sungColor = sungColor,
+      unSungColor = unSungColor,
+      fontSize = fontSize,
+      align = align
+    )
+
+    SettingPrefs.LOCK_LYRIC_ONE -> {
+      val line = args.currentLine ?: return
+      LyricSingleLine(
+        sungColor = sungColor,
+        unSungColor = unSungColor,
+        fontSize = fontSize,
+        useShadow = false,
+        progress = args.lyricProgress,
+        line = line,
+        modifier = Modifier
+          .fillMaxWidth()
+          .clickableWithoutRipple { args.onSeek(line.time) },
+        align = if (alignLeft) {
+          remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_LEFT
+        } else {
+          remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_CENTER
+        }
+      )
+    }
+
+    else -> {
+      val line = args.currentLine
+      LyricSingleLine(
+        sungColor = sungColor,
+        unSungColor = unSungColor,
+        fontSize = fontSize,
+        useShadow = false,
+        progress = args.lyricProgress,
+        line = line,
+        modifier = Modifier
+          .fillMaxWidth()
+          .clickableWithoutRipple { line?.let { args.onSeek(it.time) } },
+        align = if (alignLeft) {
+          remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_LEFT
+        } else {
+          remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_CENTER
+        }
+      )
+      Spacer(modifier = Modifier.height(8.dp))
+      Text(
+        args.secondLine(),
+        fontSize = fontSize,
+        color = secondColor,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = textAlign,
+        modifier = Modifier
+          .fillMaxWidth()
+          .clickableWithoutRipple { args.nextLine?.let { args.onSeek(it.time) } }
+      )
+    }
+  }
+}
+
+/** 全部歌词：可滚动浏览，点任意行跳转到该行 */
+@Composable
+private fun LockFullLyric(
+  args: LockArgs,
+  sungColor: Color,
+  unSungColor: Color,
+  fontSize: androidx.compose.ui.unit.TextUnit,
+  align: Int = remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_CENTER
+) {
+  val textAlign = if (align == remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_LEFT) {
+    androidx.compose.ui.text.style.TextAlign.Start
+  } else {
+    androidx.compose.ui.text.style.TextAlign.Center
+  }
+
+  if (args.allLyrics.isEmpty()) {
+    Text(
+      ELLIPSIS,
+      fontSize = fontSize,
+      color = unSungColor,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+      textAlign = textAlign,
+      modifier = Modifier.fillMaxWidth()
+    )
+    return
+  }
+
+  val listState = rememberLazyListState()
+  val index = args.currentIndex
+
+  // 当前行变化时自动跟随；用户正在拖动时让位
+  LaunchedEffect(index) {
+    if (index < 0 || listState.isScrollInProgress) return@LaunchedEffect
+    listState.animateScrollToItem((index - 2).coerceAtLeast(0))
+  }
+
+  LazyColumn(
+    state = listState,
+    modifier = Modifier
+      .fillMaxWidth()
+      .height(240.dp),
+    verticalArrangement = Arrangement.spacedBy(14.dp)
+  ) {
+    items(args.allLyrics.size) { i ->
+      val line = args.allLyrics[i]
+      val active = i == index
+      Text(
+        text = line.content.ifBlank { ELLIPSIS },
+        fontSize = if (active) (fontSize.value + 1f).sp else (fontSize.value - 2f).sp,
+        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+        color = if (active) sungColor else unSungColor,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = textAlign,
+        modifier = Modifier
+          .fillMaxWidth()
+          .clickableWithoutRipple { args.onSeek(line.time) }
+      )
+    }
+  }
+}
+
+private const val ELLIPSIS = "•••"
+
+/** 播放模式对应的图标 */
+private fun playModeIcon(mode: Int): Int {
+  return when (mode) {
+    SettingPrefs.MODE_SHUFFLE -> R.drawable.play_btn_shuffle
+    SettingPrefs.MODE_REPEAT -> R.drawable.play_btn_loop_one
+    SettingPrefs.MODE_WEIGHTED -> R.drawable.play_btn_weighted
+    SettingPrefs.MODE_WEIGHTED_MANUAL -> R.drawable.play_btn_weighted_manual
+    else -> R.drawable.play_btn_loop
+  }
 }
 
 /* ------------------------------- 酷狗经典 ------------------------------- */
@@ -781,16 +951,11 @@ private fun CustomLockScreen(args: LockArgs, blur: Bitmap?, cfg: CustomLockCfg) 
     SettingPrefs.CUSTOM_ACCENT_ORANGE -> Color(0xFFFF9B4D)
     else -> args.accent
   }
-  val centered = cfg.align != SettingPrefs.CUSTOM_ALIGN_LEFT
-  val textAlign = if (centered) {
-    androidx.compose.ui.text.style.TextAlign.Center
-  } else {
-    androidx.compose.ui.text.style.TextAlign.Start
-  }
-  val lyricAlign = if (centered) {
-    remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_CENTER
-  } else {
+  // 「对齐方式」只作用于歌词，其余元素保持居中
+  val lyricAlign = if (cfg.align == SettingPrefs.CUSTOM_ALIGN_LEFT) {
     remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_LEFT
+  } else {
+    remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_CENTER
   }
   val coverHidden = cfg.cover == SettingPrefs.CUSTOM_COVER_NONE
 
@@ -839,8 +1004,8 @@ private fun CustomLockScreen(args: LockArgs, blur: Bitmap?, cfg: CustomLockCfg) 
         .fillMaxSize()
         .statusBarsPadding()
         .navigationBarsPadding()
-        .padding(horizontal = if (centered) 24.dp else 28.dp),
-      horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
+        .padding(horizontal = 24.dp),
+      horizontalAlignment = Alignment.CenterHorizontally
     ) {
       Spacer(Modifier.weight(1f))
 
@@ -889,7 +1054,7 @@ private fun CustomLockScreen(args: LockArgs, blur: Bitmap?, cfg: CustomLockCfg) 
         color = Color.White,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        textAlign = textAlign,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         modifier = Modifier.fillMaxWidth()
       )
       Spacer(Modifier.height(8.dp))
@@ -899,37 +1064,22 @@ private fun CustomLockScreen(args: LockArgs, blur: Bitmap?, cfg: CustomLockCfg) 
         color = Color.White.copy(alpha = 0.65f),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        textAlign = textAlign,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         modifier = Modifier.fillMaxWidth()
       )
 
-      when (cfg.lyric) {
-        SettingPrefs.CUSTOM_LYRIC_NONE -> Spacer(Modifier.height(16.dp))
-
-        SettingPrefs.CUSTOM_LYRIC_ONE -> {
-          Spacer(Modifier.height(26.dp))
-          LyricSingleLine(
-            sungColor = Color.White,
-            unSungColor = Color.White.copy(alpha = 0.45f),
-            fontSize = 16.sp,
-            useShadow = false,
-            progress = args.lyricProgress,
-            line = args.currentLine,
-            modifier = Modifier.fillMaxWidth(),
-            align = lyricAlign
-          )
-        }
-
-        else -> {
-          Spacer(Modifier.height(26.dp))
-          LockLyric(
-            args,
-            sungColor = Color.White,
-            unSungColor = Color.White.copy(alpha = 0.45f),
-            secondColor = Color.White.copy(alpha = 0.75f),
-            fontSize = 16.sp
-          )
-        }
+      if (args.lyricMode == SettingPrefs.LOCK_LYRIC_NONE) {
+        Spacer(Modifier.height(16.dp))
+      } else {
+        Spacer(Modifier.height(26.dp))
+        LockLyric(
+          args,
+          sungColor = Color.White,
+          unSungColor = Color.White.copy(alpha = 0.45f),
+          secondColor = Color.White.copy(alpha = 0.75f),
+          fontSize = 16.sp,
+          align = lyricAlign
+        )
       }
 
       Spacer(Modifier.weight(1f))

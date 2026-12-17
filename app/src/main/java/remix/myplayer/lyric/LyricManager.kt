@@ -34,6 +34,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -531,9 +532,14 @@ class LyricManager @Inject constructor(
     )
   }
 
+  /** 供界面订阅完整歌词列表（例如锁屏「全部」歌词视图） */
+  private val _lyricsFlow = MutableStateFlow<List<LyricLine>?>(null)
+  val lyricsFlow: StateFlow<List<LyricLine>?> = _lyricsFlow.asStateFlow()
+
   var lyrics: List<LyricLine>? = null
     private set(value) {
       field = value
+      _lyricsFlow.value = value
 //      launch(Dispatchers.Main) {
 //        lyricsFragment?.get()?.let {
 //          if (value == null) {

@@ -262,10 +262,12 @@
   <string name="lock_accent_cyan">Tianyi blue</string>
   <string name="lock_accent_orange">Warm orange</string>
   <string name="lock_custom_lyric">Lyrics</string>
+  <string name="lock_screen_lyric">Lock-screen lyrics</string>
+  <string name="lock_lyric_all">All lines</string>
   <string name="lock_lyric_two">Two lines</string>
   <string name="lock_lyric_one">One line</string>
   <string name="lock_lyric_none">Hidden</string>
-  <string name="lock_custom_align">Alignment</string>
+  <string name="lock_custom_align">Lyrics alignment</string>
   <string name="lock_align_center">Center</string>
   <string name="lock_align_left">Left</string>
 

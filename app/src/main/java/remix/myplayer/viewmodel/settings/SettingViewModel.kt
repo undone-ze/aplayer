@@ -82,6 +82,7 @@ class SettingViewModel @Inject constructor(
       scanSize = settingPrefs.scanSize,
       lockScreen = settingPrefs.lockScreen,
       lockScreenStyle = settingPrefs.lockScreenStyle,
+      lockScreenLyric = settingPrefs.lockScreenLyric,
       lockCustomBg = settingPrefs.lockCustomBg,
       lockCustomCover = settingPrefs.lockCustomCover,
       lockCustomAccent = settingPrefs.lockCustomAccent,
@@ -204,6 +205,11 @@ class SettingViewModel @Inject constructor(
   fun setLockScreenStyle(style: Int) {
     settingPrefs.lockScreenStyle = style
     _settingsState.update { it.copy(common = it.common.copy(lockScreenStyle = style)) }
+  }
+
+  fun setLockScreenLyric(mode: Int) {
+    settingPrefs.lockScreenLyric = mode
+    _settingsState.update { it.copy(common = it.common.copy(lockScreenLyric = mode)) }
   }
 
   fun setLockCustomBg(value: Int) {

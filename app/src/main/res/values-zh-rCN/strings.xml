@@ -259,10 +259,12 @@
   <string name="lock_accent_cyan">天依蓝</string>
   <string name="lock_accent_orange">暖橙</string>
   <string name="lock_custom_lyric">歌词</string>
+  <string name="lock_screen_lyric">锁屏歌词</string>
+  <string name="lock_lyric_all">全部</string>
   <string name="lock_lyric_two">两行</string>
   <string name="lock_lyric_one">单行</string>
   <string name="lock_lyric_none">不显示歌词</string>
-  <string name="lock_custom_align">对齐方式</string>
+  <string name="lock_custom_align">歌词对齐</string>
   <string name="lock_align_center">居中</string>
   <string name="lock_align_left">左对齐</string>
 

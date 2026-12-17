@@ -84,7 +84,15 @@ fun LockScreenLogic() {
       }
     )
 
-    // 仅「自定义」样式下提供可调项
+    // 歌词显示行数：所有样式通用
+    ChoicePreference(
+      titleRes = R.string.lock_screen_lyric,
+      itemRes = lockLyricRes,
+      selected = settingState.common.lockScreenLyric,
+      onSelect = settingVM::setLockScreenLyric
+    )
+
+    // 仅「自定义」样式下提供其余可调项
     if (selectStyle == SettingPrefs.LOCKSCREEN_STYLE_CUSTOM) {
       ChoicePreference(
         titleRes = R.string.lock_custom_bg,
@@ -103,12 +111,6 @@ fun LockScreenLogic() {
         itemRes = customAccentRes,
         selected = settingState.common.lockCustomAccent,
         onSelect = settingVM::setLockCustomAccent
-      )
-      ChoicePreference(
-        titleRes = R.string.lock_custom_lyric,
-        itemRes = customLyricRes,
-        selected = settingState.common.lockCustomLyric,
-        onSelect = settingVM::setLockCustomLyric
       )
       ChoicePreference(
         titleRes = R.string.lock_custom_align,
@@ -140,9 +142,10 @@ private val customAccentRes = listOf(
   R.string.lock_accent_orange
 )
 
-private val customLyricRes = listOf(
-  R.string.lock_lyric_two,
+private val lockLyricRes = listOf(
   R.string.lock_lyric_one,
+  R.string.lock_lyric_two,
+  R.string.lock_lyric_all,
   R.string.lock_lyric_none
 )
 

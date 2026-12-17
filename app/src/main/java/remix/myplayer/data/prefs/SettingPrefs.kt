@@ -114,6 +114,7 @@ class SettingPrefs @Inject constructor(
   var lockScreen by PrefsDelegate(sp, PrefKeys.Setting.LOCKSCREEN, LOCKSCREEN_SYSTEM)
   var lockScreenStyle by PrefsDelegate(sp, PrefKeys.Setting.LOCKSCREEN_STYLE, LOCKSCREEN_STYLE_KUGOU)
 
+  var lockScreenLyric by PrefsDelegate(sp, PrefKeys.Setting.LOCKSCREEN_LYRIC, LOCK_LYRIC_TWO)
   var lockCustomBg by PrefsDelegate(sp, PrefKeys.Setting.LOCKSCREEN_CUSTOM_BG, CUSTOM_BG_BLUR)
   var lockCustomCover by PrefsDelegate(sp, PrefKeys.Setting.LOCKSCREEN_CUSTOM_COVER, CUSTOM_COVER_ROUND)
   var lockCustomAccent by PrefsDelegate(sp, PrefKeys.Setting.LOCKSCREEN_CUSTOM_ACCENT, CUSTOM_ACCENT_THEME)
@@ -297,6 +298,12 @@ class SettingPrefs @Inject constructor(
     const val LOCKSCREEN_STYLE_NETEASE: Int = 1
     const val LOCKSCREEN_STYLE_QQ: Int = 2
     const val LOCKSCREEN_STYLE_CUSTOM: Int = 3
+
+    // 锁屏歌词：0 单行 1 双行 2 全部 3 不显示
+    const val LOCK_LYRIC_ONE: Int = 0
+    const val LOCK_LYRIC_TWO: Int = 1
+    const val LOCK_LYRIC_ALL: Int = 2
+    const val LOCK_LYRIC_NONE: Int = 3
 
     // 自定义锁屏：背景 0 模糊封面 1 纯黑 2 主题渐变
     const val CUSTOM_BG_BLUR: Int = 0

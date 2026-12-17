@@ -31,6 +31,9 @@ object PrefKeys {
     /** 锁屏样式（仅 APlayer 锁屏生效） */
     const val LOCKSCREEN_STYLE = "lock_screen_style"
 
+    /** 锁屏歌词显示行数：0 单行 1 双行 2 全部 3 不显示 */
+    const val LOCKSCREEN_LYRIC = "lock_screen_lyric"
+
     /** 自定义锁屏：背景 */
     const val LOCKSCREEN_CUSTOM_BG = "lock_custom_bg"
 
