@@ -180,6 +180,9 @@ private fun LockScreen(
   val screenWidth = with(density) { LocalConfiguration.current.screenWidthDp.dp.toPx() }
   val offsetX = remember { Animatable(0f) }
   val scope = rememberCoroutineScope()
+  // 用于识别快速甩动（小位移也能关闭）
+  var lastDragAt by remember { mutableStateOf(0L) }
+  var lastDragDelta by remember { mutableStateOf(0f) }
   val playbackState by MusicStateSource.playbackUiState.collectAsStateWithLifecycle()
   val progressState by MusicStateSource.progressState.collectAsStateWithLifecycle()
 
@@ -190,6 +193,12 @@ private fun LockScreen(
     speed = playbackState.speed
   )
 
+  // 外层黑底：右滑位移时露出的区域保持纯黑，不透视下层界面
+  Box(
+    modifier = Modifier
+      .fillMaxSize()
+      .background(Color.Black)
+  ) {
   Box(
     modifier = Modifier
       .fillMaxSize()
@@ -204,14 +213,18 @@ private fun LockScreen(
                 offsetX.snapTo(newOffset.coerceAtLeast(0f))
               }
             }
+            lastDragAt = System.currentTimeMillis()
+            lastDragDelta = amount
           },
           onDragStart = {
             scope.launch { offsetX.stop() }
           },
           onDragEnd = {
+            // 甩动：抬手前最后一段位移足够快、足够远，则直接关闭
+            val fling = System.currentTimeMillis() - lastDragAt < 90 && lastDragDelta > 16f
             scope.launch {
-              // 超过屏幕宽 25% 视为关闭，否则回弹
-              if (offsetX.value > screenWidth * 0.25f) {
+              // 超过屏幕宽 20% 或快速甩动即关闭，否则回弹
+              if (offsetX.value > screenWidth * 0.2f || fling) {
                 (context as? LockScreenActivity)?.finish()
               } else {
                 offsetX.animateTo(0f, tween(durationMillis = 300))
@@ -301,6 +314,7 @@ private fun LockScreen(
       SettingPrefs.LOCKSCREEN_STYLE_CUSTOM -> CustomLockScreen(args, blurBitmap, customCfg)
       else -> KugouLockScreen(args, blurBitmap)
     }
+  }
   }
 }
 

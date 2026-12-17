@@ -62,6 +62,11 @@ private data class RollbackEntry(
 
 private val ROLLBACK_ENTRIES = listOf(
   RollbackEntry(
+    "2.1.59", 21455,
+    "锁屏歌词可点跳转、行数可选全部、播放模式键",
+    "https://aka.doubaocdn.com/s/Jf3gmYlJDs"
+  ),
+  RollbackEntry(
     "2.1.58", 21454,
     "自定义锁屏可调菜单（背景/封面/强调色/对齐）",
     "https://aka.doubaocdn.com/s/5RJr6qiliW"
