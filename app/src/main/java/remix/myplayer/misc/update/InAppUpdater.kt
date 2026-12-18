@@ -28,7 +28,8 @@ import javax.inject.Singleton
 class InAppUpdater @Inject constructor(
   @param:ApplicationContext private val context: Context,
   private val inAppUpdatePrefs: InAppUpdatePrefs,
-  private val githubApi: GithubApi
+  private val githubApi: GithubApi,
+  private val hotUpdater: HotUpdater
 ) {
 
   private val workManager by lazy {
@@ -81,12 +82,23 @@ class InAppUpdater @Inject constructor(
       return null
     }
 
+    // 优先使用自建清单（fork 的发布页），拿到就不再打扰原作者的 GitHub Release
+    hotUpdater.fetchManifest()?.let { manifest ->
+      val release = hotUpdater.toRelease(manifest)
+      Timber.v("manifest: ${manifest.versionName}(${manifest.versionCode})")
+      return validateRelease(release, showToast)
+    }
+
     val release = try {
       githubApi.fetchLatestRelease("rRemix", "APlayer")
     } catch (e: Exception) {
       Timber.tag(TAG).v("e: $e")
       return null
     }
+    return validateRelease(release, showToast)
+  }
+
+  private fun validateRelease(release: Release, showToast: Boolean): Release? {
     Timber.v("assets: ${release.assets?.map { "asset: ${it.name}" }}")
 
     // 取第一个名称包含normal的
@@ -111,7 +123,7 @@ class InAppUpdater @Inject constructor(
     }
 
     // ignore this update?
-    if (!force && inAppUpdatePrefs.isVersionIgnored(versionCode)) {
+    if (!showToast && inAppUpdatePrefs.isVersionIgnored(versionCode)) {
       return null
     }
 

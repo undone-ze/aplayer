@@ -4,14 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.rememberDrawerState
-import androidx.compose.ui.input.pointer.pointerInput
-import remix.myplayer.ui.widget.app.Drawer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,55 +43,14 @@ import remix.myplayer.util.ext.isTablet
 import remix.myplayer.viewmodel.playbackViewModel
 import remix.myplayer.viewmodel.settingViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayingPanel() {
-  val drawerState = rememberDrawerState(DrawerValue.Closed)
-  val scope = rememberCoroutineScope()
-  BackHandler(enabled = drawerState.isOpen) {
-    scope.launch { drawerState.close() }
-  }
-
-  ModalNavigationDrawer(
-    drawerState = drawerState,
-    // 播放页内部有水平滑动（封面/歌词切换），抽屉手势关掉，改用左侧边缘起手
-    gesturesEnabled = false,
-    drawerContent = { Drawer(drawerState) }
-  ) {
-    Box(Modifier.fillMaxSize()) {
-      PlayingContainer {
-        val context = LocalContext.current
-        if (context.isPortraitOrientation()) {
-          Portrait()
-        } else {
-          Landscape()
-        }
-      }
-
-      // 左侧 22dp 边缘区：右滑打开设置抽屉
-      Box(
-        Modifier
-          .align(Alignment.CenterStart)
-          .fillMaxHeight()
-          .width(22.dp)
-          .pointerInput(Unit) {
-            var dragged = 0f
-            detectHorizontalDragGestures(
-              onDragStart = { dragged = 0f },
-              onHorizontalDrag = { _, amount ->
-                if (amount > 0f) {
-                  dragged += amount
-                }
-              },
-              onDragEnd = {
-                if (dragged > 32.dp.toPx()) {
-                  scope.launch { drawerState.open() }
-                }
-                dragged = 0f
-              }
-            )
-          }
-      )
+  PlayingContainer {
+    val context = LocalContext.current
+    if (context.isPortraitOrientation()) {
+      Portrait()
+    } else {
+      Landscape()
     }
   }
 }

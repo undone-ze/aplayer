@@ -62,6 +62,11 @@ private data class RollbackEntry(
 
 private val ROLLBACK_ENTRIES = listOf(
   RollbackEntry(
+    "2.1.61", 21457,
+    "播放页右侧边缘右滑开设置抽屉（后已取消）",
+    "https://aka.doubaocdn.com/s/U1lkvJq2BV"
+  ),
+  RollbackEntry(
     "2.1.60", 21456,
     "锁屏右滑关闭优化（后已取消该改动）",
     "https://aka.doubaocdn.com/s/liywpEIEVu"
