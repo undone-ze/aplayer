@@ -1,9 +1,17 @@
 package remix.myplayer
 
+import android.app.ActivityManager
 import android.app.Application
+import android.app.ApplicationExitInfo
 import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
+import android.os.Debug
+import android.util.Log
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import com.hjq.permissions.XXPermissions
@@ -75,6 +83,80 @@ class App : Application(), SingletonImageLoader.Factory {
     )
 
     registerActivityLifecycleCallbacks(APlayerActivityManager())
+
+    installCrashLogger()
+    logPreviousExitReasons()
+  }
+
+  /**
+   * 把未捕获异常写到日志目录下的 crash-yyyy-MM-dd.log。
+   * 原生日志文件里只能看到 Trace 级输出，Java 崩溃栈默认不会落盘，
+   * 出现「未知原因闪退」时无从定位，这里补上。
+   */
+  private fun installCrashLogger() {
+    val previous = Thread.getDefaultUncaughtExceptionHandler()
+    Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+      try {
+        val dir = remix.myplayer.misc.log.LogFileWriter.getLogDir(this)
+        dir.mkdirs()
+        val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss,SSS", Locale.US).format(Date())
+        val info = Debug.MemoryInfo()
+        Debug.getMemoryInfo(info)
+        File(dir, "crash-$day.log").appendText(
+          "$stamp CRASH version=${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE}) " +
+            "thread=${thread.name} pss=${info.totalPss}KB\n" +
+            Log.getStackTraceString(throwable) + "\n\n"
+        )
+      } catch (_: Throwable) {
+        // 崩溃处理本身失败时不能二次崩溃
+      }
+      previous?.uncaughtException(thread, throwable)
+    }
+  }
+
+  /**
+   * 读取系统记录的上次进程退出原因（Android 11+）。
+   * 进程被 LMK 杀掉、native 崩溃、ANR 都不会产生 Java 栈，
+   * 只有这里能说清「到底是怎么没的」。
+   */
+  private fun logPreviousExitReasons() {
+    try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val am = getSystemService(ActivityManager::class.java)
+        am.getHistoricalProcessExitReasons(packageName, 0, 6).forEach { info ->
+          Timber.tag("ExitInfo").i(
+            "reason=${reasonName(info.reason)} status=${info.status} desc=${info.description} " +
+              "ts=${info.timestamp} importance=${info.importance} pss=${info.pss} rss=${info.rss}"
+          )
+        }
+      }
+      val memInfo = Debug.MemoryInfo()
+      Debug.getMemoryInfo(memInfo)
+      Timber.tag("MemInfo").i(
+        "totalPss=${memInfo.totalPss}KB javaMax=${Runtime.getRuntime().maxMemory() / 1024 / 1024}MB " +
+          "javaUsed=${(Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / 1024 / 1024}MB"
+      )
+    } catch (e: Exception) {
+      Timber.tag("ExitInfo").v("read exit info failed: ${e.message}")
+    }
+  }
+
+  private fun reasonName(reason: Int): String = when (reason) {
+    ApplicationExitInfo.REASON_EXIT_SELF -> "EXIT_SELF"
+    ApplicationExitInfo.REASON_SIGNALED -> "SIGNALED"
+    ApplicationExitInfo.REASON_LOW_MEMORY -> "LOW_MEMORY"
+    ApplicationExitInfo.REASON_CRASH -> "CRASH"
+    ApplicationExitInfo.REASON_CRASH_NATIVE -> "CRASH_NATIVE"
+    ApplicationExitInfo.REASON_ANR -> "ANR"
+    ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "INIT_FAILURE"
+    ApplicationExitInfo.REASON_PERMISSION_CHANGE -> "PERMISSION_CHANGE"
+    ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "EXCESSIVE_RESOURCE"
+    ApplicationExitInfo.REASON_USER_REQUESTED -> "USER_REQUESTED"
+    ApplicationExitInfo.REASON_USER_STOPPED -> "USER_STOPPED"
+    ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "DEPENDENCY_DIED"
+    ApplicationExitInfo.REASON_OTHER -> "OTHER"
+    else -> reason.toString()
   }
 
   private fun setUp() {

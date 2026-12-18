@@ -179,7 +179,9 @@ class CoverUriResolver @Inject constructor(
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
-      Timber.v(e)
+      // 只记一行：无网络时每首歌都会失败多次，打完整堆栈会把日志刷到几十万行，
+      // 既掩盖真正有用的信息，也白占 IO 和内存。
+      Timber.v("fetchNetwork failed: ${e.javaClass.simpleName}: ${e.message}")
       Uri.EMPTY
     }
   }

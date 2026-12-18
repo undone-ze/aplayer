@@ -1,7 +1,7 @@
 {
-  "versionCode": 21458,
-  "versionName": "2.1.62",
-  "url": "https://aka.doubaocdn.com/s/hXm0PmUzaH",
-  "size": 16770737,
-  "notes": "应用内更新：启动时自动比对 latest.json，有新版本弹窗提示，一键下载并安装"
+  "versionCode": 21459,
+  "versionName": "2.1.63",
+  "url": "https://aka.doubaocdn.com/s/Frl5ziXPp7",
+  "size": 16773570,
+  "notes": "1. 新增崩溃诊断：未捕获异常写入 crash-日期.log；启动时读取系统记录的上次退出原因（低内存/native崩溃/ANR）写入日志\n2. 封面请求失败日志降噪，避免无网络时日志刷到十几万行\n3. 保留：锁屏歌词可点可滚、自定义锁屏歌词对齐、应用内更新"
 }
