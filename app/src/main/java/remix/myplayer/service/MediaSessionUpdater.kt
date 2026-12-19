@@ -50,25 +50,42 @@ class MediaSessionUpdater @Inject constructor(
     scope: CoroutineScope,
     mediaSession: MediaSessionCompat,
     playlist: List<Song>,
-    title: String?
+    title: String?,
+    currentIndex: Int
   ) {
-    Timber.v("updateQueueItem")
+    // 只把当前曲目附近的一小段放进系统媒体会话。
+    // 原先整列表（几十上百首）一次性 setQueue，每个 QueueItem 都要打包成 Bundle 经 Binder
+    // 交给 system_server 的媒体会话服务；列表一长，切歌瞬间这一步就会失败甚至把进程带崩。
+    // 系统媒体卡只需要知道"当前在哪一首、前后能切"，不需要完整队列。
+    val window = if (playlist.isEmpty()) {
+      emptyList()
+    } else {
+      val center = currentIndex.coerceIn(0, playlist.size - 1)
+      val from = (center - 2).coerceAtLeast(0)
+      val to = (center + 2).coerceAtMost(playlist.size - 1)
+      playlist.subList(from, to + 1).toList()
+    }
+
+    Timber.v("updateQueueItem, playlist=${playlist.size} window=${window.size}")
     scope.tryLaunch(block = {
       val queue = withContext(Dispatchers.Default) {
-        ArrayList(playlist)
-          .map { song ->
-            return@map MediaSessionCompat.QueueItem(
-              MediaMetadataCompat.Builder()
-                .putString(MediaMetadataCompat.METADATA_KEY_MEDIA_ID, song.id.toString())
-                .putString(MediaMetadataCompat.METADATA_KEY_TITLE, song.title)
-                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, song.artist)
-                .build().description, song.id
-            )
-          }
+        window.map { song ->
+          return@map MediaSessionCompat.QueueItem(
+            MediaMetadataCompat.Builder()
+              .putString(MediaMetadataCompat.METADATA_KEY_MEDIA_ID, song.id.toString())
+              .putString(MediaMetadataCompat.METADATA_KEY_TITLE, song.title)
+              .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, song.artist)
+              .build().description, song.id
+          )
+        }
       }
-      Timber.v("updateQueueItem, queue: ${queue.size}")
-      mediaSession.setQueueTitle(title)
-      mediaSession.setQueue(queue)
+      try {
+        mediaSession.setQueueTitle(title)
+        mediaSession.setQueue(queue)
+        Timber.v("updateQueueItem done, queue: ${queue.size}")
+      } catch (e: Exception) {
+        Timber.w("setQueue failed: ${e.javaClass.simpleName}")
+      }
     }, catch = {
       MessageNotifier.show(it.toString())
       Timber.w(it)

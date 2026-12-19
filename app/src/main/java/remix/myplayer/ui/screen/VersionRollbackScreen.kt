@@ -62,6 +62,11 @@ private data class RollbackEntry(
 
 private val ROLLBACK_ENTRIES = listOf(
   RollbackEntry(
+    "2.1.66", 21462,
+    "媒体会话封面降尺寸与兜底、封面请求限流",
+    "https://aka.doubaocdn.com/s/jymuAuCmSt"
+  ),
+  RollbackEntry(
     "2.1.65", 21461,
     "诊断日志内联（导出单文件即可看到崩溃与卡死栈）",
     "https://aka.doubaocdn.com/s/zstALI8SbZ"

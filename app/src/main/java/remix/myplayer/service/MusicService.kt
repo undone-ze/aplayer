@@ -1045,7 +1045,13 @@ class MusicService : BaseService(),
   }
 
   private fun updateMediaSessionQueue() {
-    mediaSessionUpdater.updateMediaSessionQueue(this, mediaSession, playback.getPlaylist(), playback.currentSong?.title)
+    mediaSessionUpdater.updateMediaSessionQueue(
+      this,
+      mediaSession,
+      playback.getPlaylist(),
+      playback.currentSong?.title,
+      playback.currentIndex
+    )
   }
 
   fun isPlayingFrom(model: APlayerModel): Boolean {
