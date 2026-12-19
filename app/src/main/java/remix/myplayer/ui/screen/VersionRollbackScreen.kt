@@ -62,6 +62,11 @@ private data class RollbackEntry(
 
 private val ROLLBACK_ENTRIES = listOf(
   RollbackEntry(
+    "2.1.63", 21459,
+    "闪退诊断（上次退出原因 + 未捕获异常落盘）",
+    "https://aka.doubaocdn.com/s/Frl5ziXPp7"
+  ),
+  RollbackEntry(
     "2.1.62", 21458,
     "应用内更新（基于仓库 latest.json）",
     "https://aka.doubaocdn.com/s/hXm0PmUzaH"

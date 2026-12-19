@@ -86,6 +86,10 @@ class App : Application(), SingletonImageLoader.Factory {
 
     installCrashLogger()
     logPreviousExitReasons()
+    // 主线程卡死会被系统判 ANR 直接杀进程，Java 层不留痕迹；看门狗负责把卡死时的栈写下来
+    remix.myplayer.misc.log.MainThreadWatchdog.start(
+      remix.myplayer.misc.log.LogFileWriter.getLogDir(this)
+    )
   }
 
   /**

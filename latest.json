@@ -1,7 +1,7 @@
 {
-  "versionCode": 21459,
-  "versionName": "2.1.63",
-  "url": "https://aka.doubaocdn.com/s/Frl5ziXPp7",
-  "size": 16773570,
-  "notes": "1. 新增崩溃诊断：未捕获异常写入 crash-日期.log；启动时读取系统记录的上次退出原因（低内存/native崩溃/ANR）写入日志\n2. 封面请求失败日志降噪，避免无网络时日志刷到十几万行\n3. 保留：锁屏歌词可点可滚、自定义锁屏歌词对齐、应用内更新"
+  "versionCode": 21460,
+  "versionName": "2.1.64",
+  "url": "https://aka.doubaocdn.com/s/CLginwDuTQ",
+  "size": 16775265,
+  "notes": "1. 新增主线程看门狗：主线程阻塞超过 2 秒即把当时的调用栈写入 logs/mainblock-日期.log，用于定位被系统静默杀进程的原因\n2. 保留 2.1.63 的退出原因记录（ExitInfo）与崩溃落盘\n3. 其他功能不变"
 }
