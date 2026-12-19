@@ -62,6 +62,16 @@ private data class RollbackEntry(
 
 private val ROLLBACK_ENTRIES = listOf(
   RollbackEntry(
+    "2.1.65", 21461,
+    "诊断日志内联（导出单文件即可看到崩溃与卡死栈）",
+    "https://aka.doubaocdn.com/s/zstALI8SbZ"
+  ),
+  RollbackEntry(
+    "2.1.64", 21460,
+    "主线程看门狗（阻塞栈落盘）",
+    "https://aka.doubaocdn.com/s/CLginwDuTQ"
+  ),
+  RollbackEntry(
     "2.1.63", 21459,
     "闪退诊断（上次退出原因 + 未捕获异常落盘）",
     "https://aka.doubaocdn.com/s/Frl5ziXPp7"

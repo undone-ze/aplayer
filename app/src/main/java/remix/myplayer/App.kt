@@ -107,11 +107,12 @@ class App : Application(), SingletonImageLoader.Factory {
         val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss,SSS", Locale.US).format(Date())
         val info = Debug.MemoryInfo()
         Debug.getMemoryInfo(info)
-        File(dir, "crash-$day.log").appendText(
-          "$stamp CRASH version=${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE}) " +
-            "thread=${thread.name} pss=${info.totalPss}KB\n" +
-            Log.getStackTraceString(throwable) + "\n\n"
-        )
+        val text = "$stamp CRASH version=${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE}) " +
+          "thread=${thread.name} pss=${info.totalPss}KB\n" +
+          Log.getStackTraceString(throwable) + "\n\n"
+        File(dir, "crash-$day.log").appendText(text)
+        // 同时写进当天主日志，「导出诊断日志」一个入口就能拿到
+        File(dir, "$day.log").appendText(text)
       } catch (_: Throwable) {
         // 崩溃处理本身失败时不能二次崩溃
       }

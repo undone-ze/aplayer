@@ -76,7 +76,10 @@ object MainThreadWatchdog {
         .append(" MAIN_BLOCKED idle=").append(idle).append("ms\n")
       main.stackTrace.forEach { builder.append("    at ").append(it).append('\n') }
       builder.append('\n')
-      File(dir, "mainblock-${dayFormat.format(Date())}.log").appendText(builder.toString())
+      val text = builder.toString()
+      File(dir, "mainblock-${dayFormat.format(Date())}.log").appendText(text)
+      // 同时追加进当天主日志，保证「导出诊断日志」这一个入口就能把卡死栈带出来
+      File(dir, "${dayFormat.format(Date())}.log").appendText(text)
     } catch (_: Throwable) {
       // 看门狗自身不能抛
     }

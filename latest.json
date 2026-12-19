@@ -1,7 +1,7 @@
 {
-  "versionCode": 21460,
-  "versionName": "2.1.64",
-  "url": "https://aka.doubaocdn.com/s/CLginwDuTQ",
-  "size": 16775265,
-  "notes": "1. 新增主线程看门狗：主线程阻塞超过 2 秒即把当时的调用栈写入 logs/mainblock-日期.log，用于定位被系统静默杀进程的原因\n2. 保留 2.1.63 的退出原因记录（ExitInfo）与崩溃落盘\n3. 其他功能不变"
+  "versionCode": 21462,
+  "versionName": "2.1.66",
+  "url": "https://aka.doubaocdn.com/s/jymuAuCmSt",
+  "size": 16776053,
+  "notes": "1. 送进系统媒体会话的封面从 512 缩到 256，避免切歌瞬间 Binder 事务超限导致进程被系统结束\n2. 媒体会话写入封面加兜底：超限自动降级为无封面，不再打断播放\n3. 封面网络请求限并发 2 个，连续失败后冷却 60 秒，减少无网时的线程与 CPU 峰值\n4. 诊断日志改为内联到当天日志，导出单文件即可看到崩溃栈与主线程卡死栈"
 }

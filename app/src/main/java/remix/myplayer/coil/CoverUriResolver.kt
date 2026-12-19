@@ -65,6 +65,20 @@ class CoverUriResolver @Inject constructor(
 
   val revisions = coverPrefs.revisions
 
+  /**
+   * 封面网络请求的闸门与退避。
+   * 歌曲列表滚动或连续切歌时会同时冒出几十个封面请求，网络不通时它们会一起失败重试，
+   * 把线程和 CPU 顶满；系统在这种情况下很容易把整个进程当异常应用处理。
+   * 这里限流到同时 2 个，并在连续失败后冷却一段时间，不再发请求。
+   */
+  private val networkPermit = kotlinx.coroutines.sync.Semaphore(2)
+
+  @Volatile
+  private var networkCooldownUntil = 0L
+
+  @Volatile
+  private var consecutiveFailures = 0
+
   fun memoryRevision(model: APlayerModel): String = coverPrefs.memoryRevision(cacheKey(model))
 
   fun observeMemoryRevision(model: APlayerModel) = coverPrefs.observeMemoryRevision(cacheKey(model))
@@ -171,18 +185,34 @@ class CoverUriResolver @Inject constructor(
 
   private suspend fun fetchNetwork(initialModel: APlayerModel): Uri {
     if (!canDownloadCover()) return Uri.EMPTY
+    if (System.currentTimeMillis() < networkCooldownUntil) return Uri.EMPTY
 
-    return try {
+    networkPermit.acquire()
+    try {
       if (initialModel is Song.Remote) fetchMetaDataUseCase(initialModel)
       val url = if (downloadFromLastFM()) fetchLastFM(initialModel) else fetchNetEase(initialModel)
-      url?.takeIf { it.isNotEmpty() }?.toUri() ?: Uri.EMPTY
+      consecutiveFailures = 0
+      return url?.takeIf { it.isNotEmpty() }?.toUri() ?: Uri.EMPTY
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
       // 只记一行：无网络时每首歌都会失败多次，打完整堆栈会把日志刷到几十万行，
       // 既掩盖真正有用的信息，也白占 IO 和内存。
+      recordNetworkFailure()
       Timber.v("fetchNetwork failed: ${e.javaClass.simpleName}: ${e.message}")
-      Uri.EMPTY
+      return Uri.EMPTY
+    } finally {
+      networkPermit.release()
+    }
+  }
+
+  /** 连续失败达到阈值就冷却 60 秒，避免网络异常时请求一直堆积 */
+  private fun recordNetworkFailure() {
+    val fails = ++consecutiveFailures
+    if (fails >= 6) {
+      consecutiveFailures = 0
+      networkCooldownUntil = System.currentTimeMillis() + 60_000L
+      Timber.v("cover network cooling down for 60s after $fails failures")
     }
   }
 

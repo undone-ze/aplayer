@@ -120,12 +120,26 @@ class MediaSessionUpdater @Inject constructor(
         coverResolver.cacheKey(playing) != coverResolver.cacheKey(currentSong) ||
         memoryVersion != coverResolver.memoryRevision(currentSong)) return
       builder.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, copy(bitmap))
-      mediaSession.setMetadata(builder.build())
+      // 传给系统媒体会话的 Bundle 一旦超限会抛 TransactionTooLargeException，
+      // 这里兜住：宁可系统媒体卡少一张封面，也不能让播放链路崩掉
+      try {
+        mediaSession.setMetadata(builder.build())
+      } catch (e: Exception) {
+        Timber.w("setMetadata with artwork failed: ${e.javaClass.simpleName}")
+        builder.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, null)
+        try {
+          mediaSession.setMetadata(builder.build())
+        } catch (e2: Exception) {
+          Timber.w("setMetadata fallback failed: ${e2.javaClass.simpleName}")
+        }
+      }
       updatePlaybackState(context, mediaSession, playback, desktopLyricLocked)
     }
     coverRequest = context.imageLoader.enqueue(
       coverResolver.request(currentSong, memoryVersion)
-        .size(512)
+        // 送进系统媒体会话的封面必须足够小：这张位图会经 Binder 传到 system_server，
+        // 512×512 的 ARGB_8888 正好 1 MB，卡在 Binder 事务上限上，切歌瞬间很容易失败
+        .size(256)
         .allowHardware(false)
         .error(placeholder)
         .target(
