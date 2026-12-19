@@ -44,6 +44,7 @@ class ProgressManager @Inject constructor(
     if (progressJob?.isActive == true) {
       return
     }
+    progressScope = scope
     progressJob = scope.launch {
       while (isActive) {
         val playback = playbackProvider()
@@ -51,13 +52,27 @@ class ProgressManager @Inject constructor(
         if (settingPrefs.playAtBreakPoint && progress > 0) {
           settingPrefs.lastProgress = progress.toInt()
         }
-        // 写盘放到 IO 线程：这里每秒都会序列化一次 JSON 并写 SharedPreferences，
-        // 主线程上做这件事会和播放线程抢资源，后台被相机等重负载应用压着时尤其明显。
-        withContext(Dispatchers.IO) {
-          saveSource(playback)
-        }
+        // 注意：ExoPlayer 的 getter 全部带 verifyApplicationThread，在别的线程读
+        // playbackState / currentPosition 会直接抛 "Player is accessed on the wrong thread"。
+        // 所以这里先在主线程读完状态、生成快照，只把序列化写盘丢到 IO。
+        saveSourceAsync(playback)
 
         delay(INTERVAL_SAVE_PROGRESS)
+      }
+    }
+  }
+
+  /**
+   * 主线程读播放器状态，IO 线程写盘。只能从主线程调用。
+   */
+  private fun saveSourceAsync(playback: Playback) {
+    val snapshot = readProgressSnapshot(playback) ?: return
+    val scope = progressScope
+    if (scope == null) {
+      persistProgress(snapshot)
+    } else {
+      scope.launch(Dispatchers.IO) {
+        persistProgress(snapshot)
       }
     }
   }
@@ -65,6 +80,7 @@ class ProgressManager @Inject constructor(
   fun stop() {
     progressJob?.cancel()
     progressJob = null
+    progressScope = null
     cancelResume()
     sourceJob?.cancel()
     sourceJob = null
@@ -164,26 +180,51 @@ class ProgressManager @Inject constructor(
     saveSource(playback)
   }
 
+  /** 只能在主线程调用（会读播放器状态）。 */
   fun saveSource(playback: Playback) {
-    val source = source?.takeIf { it.isActivated } ?: return
-    if (!playback.isPrepared) return
-    val song = if (playback.isEnded) {
+    val snapshot = readProgressSnapshot(playback) ?: return
+    persistProgress(snapshot)
+  }
+
+  /**
+   * 主线程读播放器状态并生成快照；节流判断也在这里做。
+   * 读 ExoPlayer 的 getter 必须留在主线程。
+   */
+  private fun readProgressSnapshot(playback: Playback): ProgressSnapshot? {
+    val source = source?.takeIf { it.isActivated } ?: return null
+    if (!playback.isPrepared) return null
+    val ended = playback.isEnded
+    val song = if (ended) {
       playback.getPlaylist().firstOrNull { source.contains(it) }
     } else {
       playback.currentSong?.takeIf { source.contains(it) }
-    } ?: return
-    val position = if (playback.isEnded) 0L else playback.position
+    } ?: return null
+    val position = if (ended) 0L else playback.position
     // 节流：进度回调可能一秒来好几次，没必要每次都重新序列化并写盘
     if (song.id == lastSavedSongId && kotlin.math.abs(position - lastSavedPosition) < SAVE_POSITION_MIN_DELTA_MS) {
-      return
+      return null
     }
     lastSavedSongId = song.id
     lastSavedPosition = position
-    playbackRecordPrefs.savePlaybackRecord(
-      source.key,
-      PlaybackRecordPrefs.PlaybackRecord(song.id, position)
-    )
+    return ProgressSnapshot(source.key, song.id, position)
   }
+
+  /** 纯数据写盘，不碰播放器，可在任意线程执行。 */
+  private fun persistProgress(snapshot: ProgressSnapshot) {
+    try {
+      playbackRecordPrefs.savePlaybackRecord(
+        snapshot.sourceKey,
+        PlaybackRecordPrefs.PlaybackRecord(snapshot.songId, snapshot.position)
+      )
+    } catch (e: Exception) {
+      Timber.w("savePlaybackRecord failed: ${e.javaClass.simpleName}")
+    }
+  }
+
+  private data class ProgressSnapshot(val sourceKey: String, val songId: Long, val position: Long)
+
+  private var progressScope: CoroutineScope? = null
+
 
   suspend fun hasResumableRecord(model: APlayerModel): Boolean {
     val key = model.playbackSourceKey() ?: return false

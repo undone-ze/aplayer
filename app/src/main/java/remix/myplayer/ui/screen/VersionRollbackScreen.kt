@@ -62,6 +62,11 @@ private data class RollbackEntry(
 
 private val ROLLBACK_ENTRIES = listOf(
   RollbackEntry(
+    "2.1.67", 21463,
+    "媒体会话队列瘦身到当前曲目附近",
+    "https://aka.doubaocdn.com/s/alGNKzrYix"
+  ),
+  RollbackEntry(
     "2.1.66", 21462,
     "媒体会话封面降尺寸与兜底、封面请求限流",
     "https://aka.doubaocdn.com/s/jymuAuCmSt"

@@ -1,7 +1,7 @@
 {
-  "versionCode": 21463,
-  "versionName": "2.1.67",
-  "url": "https://aka.doubaocdn.com/s/alGNKzrYix",
-  "size": 16776435,
-  "notes": "1. 系统媒体会话不再塞入整个播放列表，只同步当前曲目前后各 2 首（队列 5 项），避免切歌瞬间大量 QueueItem 经 Binder 传给系统媒体服务把进程带崩\n2. 队列写入独立线程并加异常兜底，失败只降级不打断播放\n3. 日志新增 updateQueueItem（原列表长度/窗口长度）与 updateQueueItem done，可确认这一步是否走完"
+  "versionCode": 21464,
+  "versionName": "2.1.68",
+  "url": "https://aka.doubaocdn.com/s/VWs8CVHDVS",
+  "size": 16777603,
+  "notes": "1. 修复真正的闪退根因：进度保存协程在 IO 线程读取 ExoPlayer 状态，触发 IllegalStateException: Player is accessed on the wrong thread，直接把进程打死。现在播放器状态一律在主线程读取，只有写盘放后台线程\n2. 进度写盘加异常兜底，写失败只丢一次进度，不再影响播放\n3. 系统媒体会话队列保持 2.1.67 的瘦身策略（当前曲目±2）"
 }
