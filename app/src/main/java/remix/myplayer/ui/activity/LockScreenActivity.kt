@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
@@ -419,10 +420,12 @@ private fun LockControls(
   playBorder: Color? = null,
   playSize: Dp = 56.dp,
   sideSize: Dp = 32.dp,
-  spacing: Dp = 44.dp
+  spacing: Dp = 44.dp,
+  controlGap: Dp = 16.dp
 ) {
+  // 播放模式键单独靠一侧，与上一首/播放/下一首这一组之间留出明显间隔；
+  // 三个播放键内部用小间距紧凑成组，整体不再等间距铺开。
   Row(
-    horizontalArrangement = Arrangement.spacedBy(minOf(spacing, 26.dp)),
     verticalAlignment = Alignment.CenterVertically
   ) {
     Icon(
@@ -434,49 +437,56 @@ private fun LockControls(
         .clickableWithoutRipple { args.onChangeMode() }
     )
 
-    Icon(
-      painter = painterResource(R.drawable.ic_skip_previous_black_24dp),
-      contentDescription = "上一首",
-      tint = tint,
-      modifier = Modifier
-        .size(sideSize)
-        .clickableWithoutRipple { args.onPrev() }
-    )
+    Spacer(Modifier.width(spacing.coerceAtLeast(28.dp)))
 
-    Box(
-      modifier = Modifier
-        .size(playSize)
-        .clip(CircleShape)
-        .then(if (playBg != null) Modifier.background(playBg) else Modifier)
-        .then(
-          if (playBorder != null) {
-            Modifier.border(1.5.dp, playBorder, CircleShape)
-          } else {
-            Modifier
-          }
-        )
-        .clickableWithoutRipple { args.onPlayPause() },
-      contentAlignment = Alignment.Center
+    Row(
+      horizontalArrangement = Arrangement.spacedBy(controlGap),
+      verticalAlignment = Alignment.CenterVertically
     ) {
       Icon(
-        painter = painterResource(
-          if (args.isPlaying) R.drawable.ic_pause_black_24dp
-          else R.drawable.ic_play_arrow_black_24dp
-        ),
-        contentDescription = "播放/暂停",
-        tint = if (playBg != null) Color.White else tint,
-        modifier = Modifier.size(playSize * 0.52f)
+        painter = painterResource(R.drawable.ic_skip_previous_black_24dp),
+        contentDescription = "上一首",
+        tint = tint,
+        modifier = Modifier
+          .size(sideSize)
+          .clickableWithoutRipple { args.onPrev() }
+      )
+
+      Box(
+        modifier = Modifier
+          .size(playSize)
+          .clip(CircleShape)
+          .then(if (playBg != null) Modifier.background(playBg) else Modifier)
+          .then(
+            if (playBorder != null) {
+              Modifier.border(1.5.dp, playBorder, CircleShape)
+            } else {
+              Modifier
+            }
+          )
+          .clickableWithoutRipple { args.onPlayPause() },
+        contentAlignment = Alignment.Center
+      ) {
+        Icon(
+          painter = painterResource(
+            if (args.isPlaying) R.drawable.ic_pause_black_24dp
+            else R.drawable.ic_play_arrow_black_24dp
+          ),
+          contentDescription = "播放/暂停",
+          tint = if (playBg != null) Color.White else tint,
+          modifier = Modifier.size(playSize * 0.52f)
+        )
+      }
+
+      Icon(
+        painter = painterResource(R.drawable.ic_skip_next_black_24dp),
+        contentDescription = "下一首",
+        tint = tint,
+        modifier = Modifier
+          .size(sideSize)
+          .clickableWithoutRipple { args.onNext() }
       )
     }
-
-    Icon(
-      painter = painterResource(R.drawable.ic_skip_next_black_24dp),
-      contentDescription = "下一首",
-      tint = tint,
-      modifier = Modifier
-        .size(sideSize)
-        .clickableWithoutRipple { args.onNext() }
-    )
   }
 }
 
