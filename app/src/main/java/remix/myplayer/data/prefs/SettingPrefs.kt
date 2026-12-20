@@ -330,6 +330,7 @@ class SettingPrefs @Inject constructor(
     // 自定义锁屏：对齐 0 居中 1 左对齐
     const val CUSTOM_ALIGN_CENTER: Int = 0
     const val CUSTOM_ALIGN_LEFT: Int = 1
+  const val CUSTOM_ALIGN_RIGHT: Int = 2
 
     // 播放模式
     const val MODE_LOOP: Int = 1

@@ -270,6 +270,7 @@
   <string name="lock_custom_align">Lyrics alignment</string>
   <string name="lock_align_center">Center</string>
   <string name="lock_align_left">Left</string>
+  <string name="lock_align_right">Right</string>
 
   <string name="choose_or_close_lockscreen"></string>
   <string name="cant_play_this_sont">Unable to play this song</string>

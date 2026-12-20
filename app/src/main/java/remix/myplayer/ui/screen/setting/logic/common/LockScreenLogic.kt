@@ -151,7 +151,8 @@ private val lockLyricRes = listOf(
 
 private val customAlignRes = listOf(
   R.string.lock_align_center,
-  R.string.lock_align_left
+  R.string.lock_align_left,
+  R.string.lock_align_right
 )
 
 /** 单选设置项：标题 + 当前值摘要，点击弹单选列表 */

@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -84,6 +85,7 @@ import remix.myplayer.lyric.LyricLine
 import remix.myplayer.lyric.LyricManager
 import remix.myplayer.service.Command
 import remix.myplayer.service.MusicService
+import remix.myplayer.data.model.audio.Song
 import remix.myplayer.data.prefs.SettingPrefs
 import remix.myplayer.service.MusicService.Companion.EXTRA_COMMAND
 import remix.myplayer.service.playback.MusicStateSource
@@ -137,6 +139,7 @@ class LockScreenActivity : BaseMusicActivity() {
       val state by vm.playbackUiState.collectAsStateWithLifecycle()
       val currentLyricLine by lyricManager.currentNextLyricsLine.collectAsStateWithLifecycle()
       val allLyrics by lyricManager.lyricsFlow.collectAsStateWithLifecycle()
+      val queueSongs by vm.playQueueSongs.collectAsStateWithLifecycle()
       LockScreen(
         state,
         currentLyricLine,
@@ -144,7 +147,15 @@ class LockScreenActivity : BaseMusicActivity() {
         lyricManager,
         settingPrefs.lockScreenStyle,
         settingPrefs.lockScreenLyric,
-        CustomLockCfg(
+        queueSongs = queueSongs,
+        onPlayQueueIndex = { index ->
+          sendLocalBroadcast(
+            Intent(MusicService.ACTION_CMD)
+              .putExtra(EXTRA_COMMAND, Command.PLAY_AT)
+              .putExtra(MusicService.EXTRA_POSITION, index)
+          )
+        },
+        customCfg = CustomLockCfg(
           bg = settingPrefs.lockCustomBg,
           cover = settingPrefs.lockCustomCover,
           accent = settingPrefs.lockCustomAccent,
@@ -179,12 +190,13 @@ private fun LockScreen(
   lyricManager: LyricManager,
   style: Int,
   lyricMode: Int,
+  queueSongs: List<Song> = emptyList(),
+  onPlayQueueIndex: (Int) -> Unit = {},
   customCfg: CustomLockCfg
 ) {
   val context = LocalContext.current
   val density = LocalDensity.current
   val screenWidth = with(density) { LocalConfiguration.current.screenWidthDp.dp.toPx() }
-  val offsetX = remember { Animatable(0f) }
   val scope = rememberCoroutineScope()
   val playbackState by MusicStateSource.playbackUiState.collectAsStateWithLifecycle()
   val progressState by MusicStateSource.progressState.collectAsStateWithLifecycle()
@@ -196,33 +208,30 @@ private fun LockScreen(
     speed = playbackState.speed
   )
 
+  // 播放列表面板
+  var showQueue by remember { mutableStateOf(false) }
+
   Box(
     modifier = Modifier
       .fillMaxSize()
       .background(Color.Black)
-      .offset(x = with(density) { offsetX.value.toDp() })
       .pointerInput(Unit) {
+        // 右滑只作为"关闭锁屏"的手势，画面不再跟手平移：
+        // 之前整页跟着手指右移，屏幕左边会露出黑边（页面出屏），现在固定不动
+        var dragDistance = 0f
         detectHorizontalDragGestures(
+          onDragStart = { dragDistance = 0f },
           onHorizontalDrag = { _, amount ->
-            val newOffset = offsetX.value + amount
-            if (newOffset >= 0f || offsetX.value > 0f) {
-              scope.launch {
-                offsetX.snapTo(newOffset.coerceAtLeast(0f))
-              }
+            if (amount > 0f || dragDistance > 0f) {
+              dragDistance = (dragDistance + amount).coerceAtLeast(0f)
             }
-          },
-          onDragStart = {
-            scope.launch { offsetX.stop() }
           },
           onDragEnd = {
-            scope.launch {
-              // 超过屏幕宽 25% 视为关闭，否则回弹
-              if (offsetX.value > screenWidth * 0.25f) {
-                (context as? LockScreenActivity)?.finish()
-              } else {
-                offsetX.animateTo(0f, tween(durationMillis = 300))
-              }
+            // 右滑距离达到屏幕宽 20% 才关闭，短滑不动
+            if (dragDistance > screenWidth * 0.2f) {
+              (context as? LockScreenActivity)?.finish()
             }
+            dragDistance = 0f
           }
         )
       }
@@ -298,7 +307,8 @@ private fun LockScreen(
         sendLocalBroadcast(
           Intent(MusicService.ACTION_CMD).putExtra(EXTRA_COMMAND, Command.SKIP_TO_NEXT)
         )
-      }
+      },
+      onOpenQueue = { showQueue = true }
     )
 
     when (style) {
@@ -306,6 +316,110 @@ private fun LockScreen(
       SettingPrefs.LOCKSCREEN_STYLE_QQ -> QqLockScreen(args, blurBitmap)
       SettingPrefs.LOCKSCREEN_STYLE_CUSTOM -> CustomLockScreen(args, blurBitmap, customCfg)
       else -> KugouLockScreen(args, blurBitmap)
+    }
+
+    if (showQueue) {
+      LockQueuePanel(
+        songs = queueSongs,
+        currentId = playbackUiState.song.id,
+        accent = LocalTheme.current.primary,
+        onDismiss = { showQueue = false },
+        onPlayIndex = { index ->
+          onPlayQueueIndex(index)
+          showQueue = false
+        }
+      )
+    }
+  }
+}
+
+/** 锁屏上的播放列表面板：点一首直接跳过去播 */
+@Composable
+private fun LockQueuePanel(
+  songs: List<Song>,
+  currentId: Long,
+  accent: Color,
+  onDismiss: () -> Unit,
+  onPlayIndex: (Int) -> Unit
+) {
+  val listState = rememberLazyListState()
+  val currentIndex = remember(songs, currentId) { songs.indexOfFirst { it.id == currentId } }
+  LaunchedEffect(Unit) {
+    if (currentIndex >= 0) {
+      listState.scrollToItem(currentIndex)
+    }
+  }
+
+  Box(
+    modifier = Modifier
+      .fillMaxSize()
+      .background(Color.Black.copy(alpha = 0.82f))
+  ) {
+    LazyColumn(
+      modifier = Modifier
+        .fillMaxSize()
+        .statusBarsPadding()
+        .navigationBarsPadding()
+        .padding(horizontal = 20.dp, vertical = 16.dp),
+      state = listState,
+      verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+      item {
+        Row(
+          modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Text(
+            text = "播放列表（${songs.size}）",
+            color = Color.White,
+            fontSize = 16.sp,
+            modifier = Modifier.weight(1f)
+          )
+          Icon(
+            painter = painterResource(R.drawable.ic_close_white_24dp),
+            contentDescription = "关闭",
+            tint = Color.White,
+            modifier = Modifier
+              .size(32.dp)
+              .clickableWithoutRipple { onDismiss() }
+          )
+        }
+      }
+
+      itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
+        val isCurrent = song.id == currentId
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .clickableWithoutRipple { onPlayIndex(index) }
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Text(
+            text = "${index + 1}",
+            color = if (isCurrent) accent else Color.White.copy(alpha = 0.45f),
+            fontSize = 12.sp,
+            modifier = Modifier.width(28.dp)
+          )
+          Column(modifier = Modifier.weight(1f)) {
+            Text(
+              text = song.title,
+              color = if (isCurrent) accent else Color.White,
+              fontSize = 14.sp,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis
+            )
+            Text(
+              text = song.artist,
+              color = Color.White.copy(alpha = 0.5f),
+              fontSize = 11.sp,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis
+            )
+          }
+        }
+      }
     }
   }
 }
@@ -340,7 +454,8 @@ private data class LockArgs(
   val onCover: (Bitmap?) -> Unit,
   val onPrev: () -> Unit,
   val onPlayPause: () -> Unit,
-  val onNext: () -> Unit
+  val onNext: () -> Unit,
+  val onOpenQueue: () -> Unit
 )
 
 private fun fmtTime(ms: Long): String {
@@ -459,23 +574,24 @@ private fun LockControls(
   spacing: Dp = 44.dp,
   controlGap: Dp = 16.dp
 ) {
-  // 播放模式键单独靠一侧，与上一首/播放/下一首这一组之间留出明显间隔；
-  // 三个播放键内部用小间距紧凑成组，整体不再等间距铺开。
-  Row(
-    verticalAlignment = Alignment.CenterVertically
+  // 播放模式靠左；上一首/播放暂停/下一首作为一个整体居中；右侧是播放列表
+  Box(
+    modifier = Modifier
+      .fillMaxWidth()
+      .padding(horizontal = 8.dp)
   ) {
     Icon(
       painter = painterResource(playModeIcon(args.playMode)),
       contentDescription = "播放模式",
       tint = tint.copy(alpha = 0.85f),
       modifier = Modifier
+        .align(Alignment.CenterStart)
         .size(sideSize * 0.9f)
         .clickableWithoutRipple { args.onChangeMode() }
     )
 
-    Spacer(Modifier.width(spacing.coerceAtLeast(28.dp)))
-
     Row(
+      modifier = Modifier.align(Alignment.Center),
       horizontalArrangement = Arrangement.spacedBy(controlGap),
       verticalAlignment = Alignment.CenterVertically
     ) {
@@ -523,6 +639,16 @@ private fun LockControls(
           .clickableWithoutRipple { args.onNext() }
       )
     }
+
+    Icon(
+      painter = painterResource(R.drawable.ic_format_list_bulleted_white_24dp),
+      contentDescription = "播放列表",
+      tint = tint,
+      modifier = Modifier
+        .align(Alignment.CenterEnd)
+        .size(sideSize)
+        .clickableWithoutRipple { args.onOpenQueue() }
+    )
   }
 }
 
@@ -535,11 +661,12 @@ private fun LockLyric(
   fontSize: androidx.compose.ui.unit.TextUnit = 16.sp,
   align: Int = remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_CENTER
 ) {
-  val alignLeft = align == remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_LEFT
-  val textAlign = if (alignLeft) {
-    androidx.compose.ui.text.style.TextAlign.Start
-  } else {
-    androidx.compose.ui.text.style.TextAlign.Center
+  val textAlign = when (align) {
+    remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_LEFT ->
+      androidx.compose.ui.text.style.TextAlign.Start
+    remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_RIGHT ->
+      androidx.compose.ui.text.style.TextAlign.End
+    else -> androidx.compose.ui.text.style.TextAlign.Center
   }
 
   when (args.lyricMode) {
@@ -565,11 +692,7 @@ private fun LockLyric(
         modifier = Modifier
           .fillMaxWidth()
           .clickableWithoutRipple { args.onSeek(line.time) },
-        align = if (alignLeft) {
-          remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_LEFT
-        } else {
-          remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_CENTER
-        }
+        align = align
       )
     }
 
@@ -585,11 +708,7 @@ private fun LockLyric(
         modifier = Modifier
           .fillMaxWidth()
           .clickableWithoutRipple { line?.let { args.onSeek(it.time) } },
-        align = if (alignLeft) {
-          remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_LEFT
-        } else {
-          remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_CENTER
-        }
+        align = align
       )
       Spacer(modifier = Modifier.height(8.dp))
       Text(
@@ -616,10 +735,12 @@ private fun LockFullLyric(
   fontSize: androidx.compose.ui.unit.TextUnit,
   align: Int = remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_CENTER
 ) {
-  val textAlign = if (align == remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_LEFT) {
-    androidx.compose.ui.text.style.TextAlign.Start
-  } else {
-    androidx.compose.ui.text.style.TextAlign.Center
+  val textAlign = when (align) {
+    remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_LEFT ->
+      androidx.compose.ui.text.style.TextAlign.Start
+    remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_RIGHT ->
+      androidx.compose.ui.text.style.TextAlign.End
+    else -> androidx.compose.ui.text.style.TextAlign.Center
   }
 
   if (args.allLyrics.isEmpty()) {
@@ -998,10 +1119,10 @@ private fun CustomLockScreen(args: LockArgs, blur: Bitmap?, cfg: CustomLockCfg) 
     else -> args.accent
   }
   // 「对齐方式」只作用于歌词，其余元素保持居中
-  val lyricAlign = if (cfg.align == SettingPrefs.CUSTOM_ALIGN_LEFT) {
-    remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_LEFT
-  } else {
-    remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_CENTER
+  val lyricAlign = when (cfg.align) {
+    SettingPrefs.CUSTOM_ALIGN_LEFT -> remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_LEFT
+    SettingPrefs.CUSTOM_ALIGN_RIGHT -> remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_RIGHT
+    else -> remix.myplayer.data.prefs.DesktopLyricPrefs.ALIGN_CENTER
   }
   val coverHidden = cfg.cover == SettingPrefs.CUSTOM_COVER_NONE
 

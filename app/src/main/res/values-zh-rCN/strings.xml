@@ -267,6 +267,7 @@
   <string name="lock_custom_align">歌词对齐</string>
   <string name="lock_align_center">居中</string>
   <string name="lock_align_left">左对齐</string>
+  <string name="lock_align_right">右对齐</string>
 
   <string name="choose_or_close_lockscreen">选择锁屏显示方式或者关闭锁屏</string>
   <string name="cant_play_this_sont">无法播放该歌曲</string>
