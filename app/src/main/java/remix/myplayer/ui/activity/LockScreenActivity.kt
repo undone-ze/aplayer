@@ -16,7 +16,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -55,6 +59,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -365,6 +370,9 @@ private fun LockCover(
   )
 }
 
+/** 锁屏进度条的触摸热区高度（条本身只有 3dp，直接按很难按到） */
+private val LOCK_PROGRESS_TOUCH_HEIGHT = 28.dp
+
 @Composable
 private fun LockProgressBar(
   args: LockArgs,
@@ -378,19 +386,47 @@ private fun LockProgressBar(
   } else {
     0f
   }
+  // 进度条本体只有 3dp 高，手指很难按到：外层给一块 28dp 的触摸热区，
+  // 按下即 seek 到对应位置，按住横向拖动连续 seek。
+  var barWidth by remember { mutableIntStateOf(0) }
+  fun seekTo(x: Float) {
+    if (barWidth <= 0 || args.duration <= 0L) return
+    val f = (x / barWidth.toFloat()).coerceIn(0f, 1f)
+    args.onSeek((args.duration * f).toLong())
+  }
+
   Box(
     modifier = modifier
       .fillMaxWidth()
-      .height(height)
-      .clip(CircleShape)
-      .background(trackColor)
+      .height(height.coerceAtLeast(LOCK_PROGRESS_TOUCH_HEIGHT))
+      .pointerInput(args.duration) {
+        awaitEachGesture {
+          val down = awaitFirstDown(requireUnconsumed = false)
+          seekTo(down.position.x)
+          down.consume()
+          horizontalDrag(down.id) { change ->
+            seekTo(change.position.x)
+            change.consume()
+          }
+        }
+      },
+    contentAlignment = Alignment.Center
   ) {
     Box(
       modifier = Modifier
-        .fillMaxHeight()
-        .fillMaxWidth(fraction)
-        .background(barColor)
-    )
+        .fillMaxWidth()
+        .height(height)
+        .clip(CircleShape)
+        .background(trackColor)
+        .onSizeChanged { barWidth = it.width }
+    ) {
+      Box(
+        modifier = Modifier
+          .fillMaxHeight()
+          .fillMaxWidth(fraction)
+          .background(barColor)
+      )
+    }
   }
 }
 

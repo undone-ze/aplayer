@@ -62,6 +62,11 @@ private data class RollbackEntry(
 
 private val ROLLBACK_ENTRIES = listOf(
   RollbackEntry(
+    "2.1.71", 21467,
+    "桌面歌词水平对齐改用窗口重力",
+    "https://aka.doubaocdn.com/s/woTaL6LVJU"
+  ),
+  RollbackEntry(
     "2.1.70", 21466,
     "桌面歌词双向拖动、控制面板还原、锁屏键非等间距",
     "https://aka.doubaocdn.com/s/mhR46cdCAV"

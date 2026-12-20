@@ -258,8 +258,7 @@ class LyricManager @Inject constructor(
     SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
       if (key == "align") {
         _desktopUiState.value = _desktopUiState.value.copy(align = desktopLyricPrefs.align)
-        // 改了对齐方式就以对齐为准，改完立刻重排
-        userMovedX = false
+        // 改了对齐方式就以对齐为准，改完立刻归位
         applyHorizontalAlign()
       }
     }
@@ -333,7 +332,6 @@ class LyricManager @Inject constructor(
             // 不再依赖每次回读 layoutParams.y（部分 ROM 上回读的可能是旧值，
             // 导致每一帧都从同一个旧位置加一点，看起来就是只能挪一点点）
             val start = layoutParams as WindowManager.LayoutParams
-            beginDragFromGravity(start)
             dragStartX = start.x
             dragStartY = start.y
             dragAccumX = 0f
@@ -344,7 +342,9 @@ class LyricManager @Inject constructor(
             if (dx.absoluteValue >= touchSlop || dy.absoluteValue >= touchSlop) {
               dragAccumX += dx
               dragAccumY += dy
-              val wantX = dragStartX + dragAccumX.roundToInt()
+              // x 是在当前重力坐标系里的偏移：右对齐/居中时，手指右移对应的偏移是负/正不同
+              val sign = horizontalDragSign()
+              val wantX = dragStartX + (dragAccumX * sign).roundToInt()
               val wantY = dragStartY + dragAccumY.roundToInt()
               val xb = desktopXBounds()
               val clampedX = wantX.coerceIn(xb.first, xb.last)
@@ -353,7 +353,7 @@ class LyricManager @Inject constructor(
               // 撞到边界时把累积量一起收回来：否则手指已经多拖出去一大段，
               // 往回拖要先"抵消"这段无效距离，表现就是拖到底之后拉不回来。
               if (clampedX != wantX) {
-                dragAccumX = (clampedX - dragStartX).toFloat()
+                dragAccumX = (clampedX - dragStartX).toFloat() * sign
               }
               if (clampedY != wantY) {
                 dragAccumY = (clampedY - dragStartY).toFloat()
@@ -365,8 +365,7 @@ class LyricManager @Inject constructor(
             val end = layoutParams as WindowManager.LayoutParams
             yPosition = end.y
             xPosition = end.x
-            // 手动拖过水平位置后，换句变宽只做屏内夹取，不再把窗口拉回对齐位
-            userMovedX = true
+            // 位置就留在重力坐标系里：换句变宽变窄时锚点仍是同一条边，不会左右跳
           },
           onWidth = { width ->
             if (width > 0 && width != desktopLyricWidth) {
@@ -408,8 +407,6 @@ class LyricManager @Inject constructor(
   private var dragAccumX = 0f
   private var dragAccumY = 0f
 
-  /** 用户是否手动拖过水平位置：拖过就以用户位置为准，只做屏内夹取 */
-  private var userMovedX = false
   /** 桌面歌词窗口实测宽度（px），用于按对齐方式定位 */
   private var desktopLyricWidth = 0
 
@@ -442,9 +439,9 @@ class LyricManager @Inject constructor(
   private fun updateDesktopPosition(x: Int, y: Int) {
     val view = desktopLyricView ?: return
     val params = view.layoutParams as WindowManager.LayoutParams
-    // 手动拖动后按左上角绝对坐标摆放，重力必须是左上，
-    // 否则 x 会被系统当成相对右/中边界的偏移，位置又会跑偏
-    params.gravity = Gravity.TOP or Gravity.LEFT
+    // 重力始终和对齐方式一致，x 是该重力下的偏移量，
+    // 这样换句变宽变窄时锚点不变，不会左右跳
+    params.gravity = alignGravity()
     // 纵向边界统一由 desktopYBounds() 决定，见其注释
     val yb = desktopYBounds()
     params.y = y.coerceIn(yb.first, yb.last)
@@ -454,25 +451,40 @@ class LyricManager @Inject constructor(
     windowManager.updateViewLayout(view, params)
   }
 
-  /** 横向可移动范围：0 .. 屏幕宽 - 窗口宽 */
+  /**
+   * 横向可移动范围，单位是"当前重力坐标系里的偏移"：
+   * 左对齐 0..maxX；右对齐 -maxX..0（负值向左）；居中 ±maxX/2。
+   */
   private fun desktopXBounds(): IntRange {
-    val width = currentLyricWidth()
-    return 0..(screenWidthPx() - width).coerceAtLeast(0)
+    val maxX = (screenWidthPx() - currentLyricWidth()).coerceAtLeast(0)
+    return when (desktopLyricPrefs.align) {
+      DesktopLyricPrefs.ALIGN_RIGHT -> -maxX..0
+      DesktopLyricPrefs.ALIGN_CENTER -> -(maxX / 2)..(maxX / 2)
+      else -> 0..maxX
+    }
   }
 
-  /** 尺寸变化后重新落位：没手动拖过就按对齐方式重排，拖过只夹回屏幕内 */
+  /** 手指水平位移换算成当前重力坐标系偏移的符号 */
+  private fun horizontalDragSign(): Float = when (desktopLyricPrefs.align) {
+    DesktopLyricPrefs.ALIGN_RIGHT -> -1f
+    else -> 1f
+  }
+
+  /**
+   * 尺寸变化后只把偏移夹回合法范围，不动锚点：
+   * 右对齐锚在右边、居中锚在中线，歌词变长变短都不会左右跳。
+   */
   private fun refreshDesktopPosition() {
     val view = desktopLyricView ?: return
-    if (!userMovedX) {
-      applyHorizontalAlign()
-      return
-    }
     val p = view.layoutParams as WindowManager.LayoutParams
-    p.gravity = Gravity.TOP or Gravity.LEFT
+    p.gravity = alignGravity()
     val xb = desktopXBounds()
     val yb = desktopYBounds()
-    p.x = p.x.coerceIn(xb.first, xb.last)
-    p.y = p.y.coerceIn(yb.first, yb.last)
+    val nx = p.x.coerceIn(xb.first, xb.last)
+    val ny = p.y.coerceIn(yb.first, yb.last)
+    if (nx == p.x && ny == p.y) return
+    p.x = nx
+    p.y = ny
     windowManager.updateViewLayout(view, p)
   }
 
@@ -480,6 +492,7 @@ class LyricManager @Inject constructor(
   private fun applyVerticalPosition(y: Int) {
     val view = desktopLyricView ?: return
     val p = view.layoutParams as WindowManager.LayoutParams
+    p.gravity = alignGravity()
     val yb = desktopYBounds()
     p.y = y.coerceIn(yb.first, yb.last)
     windowManager.updateViewLayout(view, p)
@@ -499,28 +512,18 @@ class LyricManager @Inject constructor(
   private fun applyHorizontalAlign() {
     val view = desktopLyricView ?: return
     val params = view.layoutParams as WindowManager.LayoutParams
-    params.gravity = when (desktopLyricPrefs.align) {
-      DesktopLyricPrefs.ALIGN_RIGHT -> Gravity.TOP or Gravity.RIGHT
-      DesktopLyricPrefs.ALIGN_CENTER -> Gravity.TOP or Gravity.CENTER_HORIZONTAL
-      else -> Gravity.TOP or Gravity.LEFT
-    }
+    params.gravity = alignGravity()
     params.x = 0
     val yb = desktopYBounds()
     params.y = params.y.coerceIn(yb.first, yb.last)
     windowManager.updateViewLayout(view, params)
   }
 
-  /** 把"重力定位"的窗口折算成左上角绝对偏移，之后才能按像素拖动 */
-  private fun beginDragFromGravity(params: WindowManager.LayoutParams) {
-    val hasHorizontalGravity = params.gravity and Gravity.RIGHT == Gravity.RIGHT ||
-      params.gravity and Gravity.CENTER_HORIZONTAL == Gravity.CENTER_HORIZONTAL
-    if (!hasHorizontalGravity) return
-    val view = desktopLyricView ?: return
-    val loc = IntArray(2)
-    view.getLocationOnScreen(loc)
-    params.gravity = Gravity.TOP or Gravity.LEFT
-    params.x = loc[0].coerceAtLeast(0)
-    windowManager.updateViewLayout(view, params)
+  /** 对齐方式对应的窗口重力 */
+  private fun alignGravity(): Int = when (desktopLyricPrefs.align) {
+    DesktopLyricPrefs.ALIGN_RIGHT -> Gravity.TOP or Gravity.RIGHT
+    DesktopLyricPrefs.ALIGN_CENTER -> Gravity.TOP or Gravity.CENTER_HORIZONTAL
+    else -> Gravity.TOP or Gravity.LEFT
   }
 
   private fun dpToPx(dp: Int): Int =
