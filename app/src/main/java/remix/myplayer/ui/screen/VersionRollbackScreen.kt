@@ -62,6 +62,11 @@ private data class RollbackEntry(
 
 private val ROLLBACK_ENTRIES = listOf(
   RollbackEntry(
+    "2.1.68", 21464,
+    "修复进度保存跨线程读 ExoPlayer 导致的闪退",
+    "https://aka.doubaocdn.com/s/VWs8CVHDVS"
+  ),
+  RollbackEntry(
     "2.1.67", 21463,
     "媒体会话队列瘦身到当前曲目附近",
     "https://aka.doubaocdn.com/s/alGNKzrYix"

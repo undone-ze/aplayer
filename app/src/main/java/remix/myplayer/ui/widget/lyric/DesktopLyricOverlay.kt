@@ -84,7 +84,8 @@ fun DesktopLyricOverlay(
   onDrag: (PointerInputChange, Float, Float) -> Unit,
   onDragEnd: () -> Unit,
   onLyricHeight: (Int) -> Unit,
-  onWindowHeight: (Int) -> Unit = {}
+  onWindowHeight: (Int) -> Unit = {},
+  onWidth: (Int) -> Unit = {}
 ) {
   val uiState by lyricManager.desktopUiState.collectAsStateWithLifecycle()
 
@@ -142,7 +143,10 @@ fun DesktopLyricOverlay(
   Column(
     modifier = Modifier
       .padding(vertical = WINDOW_VERTICAL_PADDING)
-      .onSizeChanged { onWindowHeight(it.height) }
+      .onSizeChanged {
+        onWindowHeight(it.height)
+        onWidth(it.width)
+      }
   ) {
     // 歌词、关闭按钮、控制面板叠在同一块区域：后两者盖在歌词上方，不额外占屏高
     Box(
@@ -218,7 +222,7 @@ fun DesktopLyricOverlay(
         Column(
           modifier = Modifier
             .align(panelAlignment)
-            .width(DESKTOP_LYRIC_PANEL_WIDTH)
+            .wrapContentWidth()
             .clip(RoundedCornerShape(8.dp))
             .background(colorResource(R.color.desktop_lyrics_window_background))
             .padding(horizontal = 8.dp, vertical = 6.dp)
@@ -234,14 +238,13 @@ fun DesktopLyricOverlay(
           showSetting = !showSetting
           markInteraction()
         })
+      // 按钮按内容宽度紧凑排列，不再等分面板宽度
       Row(
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.wrapContentWidth(),
+        horizontalArrangement = Arrangement.spacedBy(DESKTOP_LYRIC_PANEL_BUTTON_GAP)
       ) {
         buttons.map { action ->
-          CenterInBox(
-            modifier = Modifier
-              .weight(1f)
-          ) {
+          CenterInBox {
             Icon(
               modifier = Modifier
                 .clickWithRipple(true) {
@@ -267,7 +270,10 @@ fun DesktopLyricOverlay(
         )
 
         // 设置面板(字体+颜色)
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+          modifier = Modifier.width(DESKTOP_LYRIC_SETTING_ROW_WIDTH),
+          verticalAlignment = Alignment.CenterVertically
+        ) {
           Icon(
             modifier = Modifier
               .clickWithRipple {
@@ -373,12 +379,18 @@ private fun DesktopLyricLines(
     else -> TextAlign.Center
   }
 
+  // 第二行（翻译/下一句）跟主歌词同宽，三种对齐才都能对齐到同一条边
+  var firstLineWidth by remember { mutableIntStateOf(0) }
+  val density = LocalDensity.current
+
   Column(
     horizontalAlignment = Alignment.Start,
     verticalArrangement = Arrangement.spacedBy(4.dp)
   ) {
     LyricSingleLine(
-      modifier = Modifier.wrapContentWidth(),
+      modifier = Modifier
+        .wrapContentWidth()
+        .onSizeChanged { firstLineWidth = it.width },
       align = align,
       sungColor = sungColor,
       unSungColor = unSungColor,
@@ -397,7 +409,11 @@ private fun DesktopLyricLines(
 
     val isTranslation = !currentLine?.translation.isNullOrBlank()
     Text(
-      modifier = Modifier.wrapContentWidth(),
+      modifier = if (firstLineWidth > 0) {
+        Modifier.width(with(density) { firstLineWidth.toDp() })
+      } else {
+        Modifier.wrapContentWidth()
+      },
       textAlign = secondLineAlign,
       text = if (isTranslation) {
         currentLine.translation!!
@@ -464,8 +480,11 @@ data class DesktopLyricUiState(
 /** 窗口上下留白：纵向边界计算要和它对齐，否则拖到底时歌词其实已经出屏 */
 val WINDOW_VERTICAL_PADDING = 16.dp
 
-/** 控制面板宽度：固定一档，五个按钮均分，横屏下也不会拉成一整条 */
-val DESKTOP_LYRIC_PANEL_WIDTH = 300.dp
+/** 控制面板里按钮之间的间距：按键宽紧凑排列，不做等分 */
+val DESKTOP_LYRIC_PANEL_BUTTON_GAP = 2.dp
+
+/** 字号/颜色设置区的宽度（只有展开设置时才占这么宽） */
+val DESKTOP_LYRIC_SETTING_ROW_WIDTH = 240.dp
 
 /** 左右内边距：贴边时给阴影留余量，也让长句不会撑满整屏显不出对齐效果 */
 val DESKTOP_LYRIC_SIDE_INSET = 12.dp

@@ -1,7 +1,7 @@
 {
-  "versionCode": 21464,
-  "versionName": "2.1.68",
-  "url": "https://aka.doubaocdn.com/s/VWs8CVHDVS",
-  "size": 16777603,
-  "notes": "1. 修复真正的闪退根因：进度保存协程在 IO 线程读取 ExoPlayer 状态，触发 IllegalStateException: Player is accessed on the wrong thread，直接把进程打死。现在播放器状态一律在主线程读取，只有写盘放后台线程\n2. 进度写盘加异常兜底，写失败只丢一次进度，不再影响播放\n3. 系统媒体会话队列保持 2.1.67 的瘦身策略（当前曲目±2）"
+  "versionCode": 21465,
+  "versionName": "2.1.69",
+  "url": "https://aka.doubaocdn.com/s/YRUTUpKfIn",
+  "size": 16778815,
+  "notes": "1. 桌面歌词左/中/右三种对齐真正生效：窗口水平位置由对齐方式决定，换句后按新宽度重排，右对齐不再被顶出屏幕\n2. 桌面歌词不再支持左右拖动，拖动只改纵向位置（水平位置交给对齐方式）\n3. 桌面歌词控制面板不再固定 300dp 等分五格，按钮按内容紧凑排列，面板随歌词贴左/居中/贴右\n4. 桌面歌词第二行（翻译/下一句）与主歌词同宽，居中/右对齐时能对齐到同一条边"
 }
