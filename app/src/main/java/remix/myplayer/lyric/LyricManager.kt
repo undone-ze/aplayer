@@ -333,6 +333,7 @@ class LyricManager @Inject constructor(
             // 不再依赖每次回读 layoutParams.y（部分 ROM 上回读的可能是旧值，
             // 导致每一帧都从同一个旧位置加一点，看起来就是只能挪一点点）
             val start = layoutParams as WindowManager.LayoutParams
+            beginDragFromGravity(start)
             dragStartX = start.x
             dragStartY = start.y
             dragAccumX = 0f
@@ -370,40 +371,30 @@ class LyricManager @Inject constructor(
           onWidth = { width ->
             if (width > 0 && width != desktopLyricWidth) {
               desktopLyricWidth = width
-              // 换句后宽度变了：没手动拖过就按对齐方式重排，拖过的只夹回屏幕内
-              if (userMovedX) {
-                clampCurrentPosition()
-              } else {
-                applyHorizontalAlign()
-              }
+              refreshDesktopPosition()
             }
           },
           onLyricHeight = { height ->
             if (height > 0 && height != lyricContentHeight) {
               lyricContentHeight = height
-              // 歌词换行变高/变矮后重新夹一次位置，避免窗口留在屏幕外
-              desktopLyricView?.let {
-                val p = it.layoutParams as WindowManager.LayoutParams
-                updateDesktopPosition(p.x, p.y)
-              }
+              // 歌词换行变高/变矮后重新落一次位置，避免窗口留在屏幕外
+              refreshDesktopPosition()
             }
           },
           onWindowHeight = { height ->
             if (height > 0 && height != windowContentHeight) {
               windowContentHeight = height
               // 控制面板展开会让窗口变高：顺手往上收一点，面板才不会掉到屏幕外
-              desktopLyricView?.let {
-                val p = it.layoutParams as WindowManager.LayoutParams
-                updateDesktopPosition(p.x, p.y)
-              }
+              refreshDesktopPosition()
             }
           })
       }
     }
     windowManager.addView(desktopLyricView, param)
 
-    // 首帧宽度未知，先把保存的位置落下去；宽度测量回来后 onWidth 会按对齐方式重排
-    updateDesktopPosition(xPosition, yPosition)
+    // 初始按对齐方式落位（垂直位置沿用上次拖动结果）
+    applyVerticalPosition(yPosition)
+    applyHorizontalAlign()
   }
 
   /** 歌词本体（不含弹出的控制面板）的高度，用于计算纵向可移动范围 */
@@ -451,6 +442,9 @@ class LyricManager @Inject constructor(
   private fun updateDesktopPosition(x: Int, y: Int) {
     val view = desktopLyricView ?: return
     val params = view.layoutParams as WindowManager.LayoutParams
+    // 手动拖动后按左上角绝对坐标摆放，重力必须是左上，
+    // 否则 x 会被系统当成相对右/中边界的偏移，位置又会跑偏
+    params.gravity = Gravity.TOP or Gravity.LEFT
     // 纵向边界统一由 desktopYBounds() 决定，见其注释
     val yb = desktopYBounds()
     params.y = y.coerceIn(yb.first, yb.last)
@@ -466,41 +460,66 @@ class LyricManager @Inject constructor(
     return 0..(screenWidthPx() - width).coerceAtLeast(0)
   }
 
-  /** 按当前窗口位置夹一次，保证不出屏 */
-  private fun clampCurrentPosition() {
+  /** 尺寸变化后重新落位：没手动拖过就按对齐方式重排，拖过只夹回屏幕内 */
+  private fun refreshDesktopPosition() {
+    val view = desktopLyricView ?: return
+    if (!userMovedX) {
+      applyHorizontalAlign()
+      return
+    }
+    val p = view.layoutParams as WindowManager.LayoutParams
+    p.gravity = Gravity.TOP or Gravity.LEFT
+    val xb = desktopXBounds()
+    val yb = desktopYBounds()
+    p.x = p.x.coerceIn(xb.first, xb.last)
+    p.y = p.y.coerceIn(yb.first, yb.last)
+    windowManager.updateViewLayout(view, p)
+  }
+
+  /** 只落纵向位置（横向交给对齐方式） */
+  private fun applyVerticalPosition(y: Int) {
     val view = desktopLyricView ?: return
     val p = view.layoutParams as WindowManager.LayoutParams
-    updateDesktopPosition(p.x, p.y)
+    val yb = desktopYBounds()
+    p.y = y.coerceIn(yb.first, yb.last)
+    windowManager.updateViewLayout(view, p)
   }
 
-  private fun currentLyricWidth(): Int = when {
-    desktopLyricWidth > 0 -> desktopLyricWidth
-    else -> desktopLyricView?.width ?: 0
+  /** 窗口真实宽度：优先取视图实测值（已布局完成后的 px），其次用 Compose 上报值 */
+  private fun currentLyricWidth(): Int {
+    val viewWidth = desktopLyricView?.width ?: 0
+    return if (viewWidth > 0) viewWidth else desktopLyricWidth
   }
 
-  /** 对齐方式对应的落点：左贴边、居中、右贴边（都不会超出屏幕） */
-  private fun alignedX(): Int {
-    val width = currentLyricWidth()
-    if (width <= 0) {
-      return desktopLyricPrefs.sp.getInt(
-        "${DesktopLyricPrefs.X_POSITION_PREFIX}${context.resources.configuration.orientation}", 0
-      ).coerceAtLeast(0)
-    }
-    val free = (screenWidthPx() - width).coerceAtLeast(0)
-    return when (desktopLyricPrefs.align) {
-      DesktopLyricPrefs.ALIGN_RIGHT -> free
-      DesktopLyricPrefs.ALIGN_CENTER -> free / 2
-      else -> 0
-    }
-  }
-
-  /** 宽度/对齐变化后重排水平位置（不改纵向） */
+  /**
+   * 水平对齐交给 WindowManager 的重力：
+   * 窗口宽度随歌词长短自适应，自己算 x 会因为测量时机不同算出界（右对齐被顶出屏幕），
+   * 用 gravity 贴边/居中时，无论宽度怎么变都不会跑出屏幕。
+   */
   private fun applyHorizontalAlign() {
     val view = desktopLyricView ?: return
     val params = view.layoutParams as WindowManager.LayoutParams
-    val x = alignedX()
-    if (params.x == x) return
-    params.x = x
+    params.gravity = when (desktopLyricPrefs.align) {
+      DesktopLyricPrefs.ALIGN_RIGHT -> Gravity.TOP or Gravity.RIGHT
+      DesktopLyricPrefs.ALIGN_CENTER -> Gravity.TOP or Gravity.CENTER_HORIZONTAL
+      else -> Gravity.TOP or Gravity.LEFT
+    }
+    params.x = 0
+    val yb = desktopYBounds()
+    params.y = params.y.coerceIn(yb.first, yb.last)
+    windowManager.updateViewLayout(view, params)
+  }
+
+  /** 把"重力定位"的窗口折算成左上角绝对偏移，之后才能按像素拖动 */
+  private fun beginDragFromGravity(params: WindowManager.LayoutParams) {
+    val hasHorizontalGravity = params.gravity and Gravity.RIGHT == Gravity.RIGHT ||
+      params.gravity and Gravity.CENTER_HORIZONTAL == Gravity.CENTER_HORIZONTAL
+    if (!hasHorizontalGravity) return
+    val view = desktopLyricView ?: return
+    val loc = IntArray(2)
+    view.getLocationOnScreen(loc)
+    params.gravity = Gravity.TOP or Gravity.LEFT
+    params.x = loc[0].coerceAtLeast(0)
     windowManager.updateViewLayout(view, params)
   }
 
