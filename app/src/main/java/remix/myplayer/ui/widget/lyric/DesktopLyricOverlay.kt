@@ -155,9 +155,18 @@ fun DesktopLyricOverlay(
         .padding(horizontal = DESKTOP_LYRIC_SIDE_INSET)
     ) {
       // 歌词本体（可上下左右拖动 / 点击唤出面板）
+      // 按对齐方式贴在窗口的对应边上：控制面板弹出时窗口会被面板撑宽，
+      // 这层对齐保证歌词仍然贴着右/中/左，不会突然跳到左边
       Box(
         modifier = Modifier
           .wrapContentWidth()
+          .align(
+            when (align) {
+              DesktopLyricPrefs.ALIGN_LEFT -> Alignment.TopStart
+              DesktopLyricPrefs.ALIGN_RIGHT -> Alignment.TopEnd
+              else -> Alignment.TopCenter
+            }
+          )
           .pointerInput(uiState.locked) {
             if (uiState.locked) return@pointerInput
             detectDragGestures(

@@ -457,21 +457,11 @@ class LyricManager @Inject constructor(
    * 不受重力坐标系影响（统一用 TOP|LEFT，避免部分 ROM 上改重力后不重新贴边）。
    */
   private fun desktopXBounds(): IntRange {
+    // 横向不再按对齐方式分区限制：整屏范围内自由拖动（0 = 屏幕最左）
     val w = currentLyricWidth().coerceAtLeast(0)
     val screen = screenWidthPx()
-    val half = screen / 2
-    val quarter = screen / 4
-    val (first, last) = when (desktopLyricPrefs.align) {
-      // 左对齐：左端最左到 0，右端最右到屏幕中线
-      DesktopLyricPrefs.ALIGN_LEFT -> 0 to (half - w)
-      // 居中对齐：左端最左到 1/4 处，右端最右到 3/4 处
-      DesktopLyricPrefs.ALIGN_CENTER -> quarter to (quarter * 3 - w)
-      // 右对齐：右端最右到屏幕右端，左端最左到屏幕中线
-      DesktopLyricPrefs.ALIGN_RIGHT -> half to (screen - w)
-      else -> 0 to (screen - w)
-    }
-    val hi = if (last < first) first else last
-    return first.coerceIn(0, screen)..hi.coerceIn(0, screen)
+    val maxX = (screen - w).coerceAtLeast(0)
+    return 0..maxX
   }
 
   /** 手指水平位移换算成窗口 x 的符号：x 是屏幕左边缘起算的绝对坐标，向右是正 */

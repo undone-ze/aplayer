@@ -62,6 +62,11 @@ private data class RollbackEntry(
 
 private val ROLLBACK_ENTRIES = listOf(
   RollbackEntry(
+    "2.1.74", 21470,
+    "控制面板弹出时歌词保持对齐、横向自由拖动",
+    "https://aka.doubaocdn.com/s/f61rUDL4Jk"
+  ),
+  RollbackEntry(
     "2.1.73", 21469,
     "锁屏控制键重排 + 播放列表、歌词对齐与拖动范围",
     "https://aka.doubaocdn.com/s/EvxRQfkOVh"
