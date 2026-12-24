@@ -283,8 +283,9 @@ class LyricManager @Inject constructor(
       }
       format = PixelFormat.RGBA_8888
       gravity = Gravity.TOP
-      // 窗口宽度跟随内容（不再整屏宽）：可拖动条只包住歌词/面板，左右可在屏幕范围内拖动
-      width = ViewGroup.LayoutParams.WRAP_CONTENT
+      // 窗口固定整屏宽、x 恒为 0：横向定位全部交给 Compose 内部按对齐方式算，
+      // 换句时窗口不再重新布局，右/中/左对齐都不会左右跳
+      width = screenWidthPx()
       height = ViewGroup.LayoutParams.WRAP_CONTENT
       x = 0
       y = 0
@@ -449,9 +450,8 @@ class LyricManager @Inject constructor(
     // 纵向边界统一由 desktopYBounds() 决定，见其注释
     val yb = desktopYBounds()
     params.y = y.coerceIn(yb.first, yb.last)
-    // 横向：始终留在屏幕内（拖到右边缘不会把歌词顶出屏幕）
-    val xb = desktopXBounds()
-    params.x = x.coerceIn(xb.first, xb.last)
+    // 横向：窗口固定贴屏幕左侧，横向位置由 Compose 内部按对齐/拖动结果决定
+    params.x = 0
     windowManager.updateViewLayout(view, params)
   }
 
@@ -495,13 +495,10 @@ class LyricManager @Inject constructor(
     val view = desktopLyricView ?: return
     val p = view.layoutParams as WindowManager.LayoutParams
     p.gravity = alignGravity()
-    val xb = desktopXBounds()
     val yb = desktopYBounds()
-    // 没被手动拖过：宽度变化后重新按对齐贴边（右对齐始终贴右，长短歌词切换也不左跳）
-    val nx = if (userDraggedX) p.x.coerceIn(xb.first, xb.last) else alignedOffsetX()
     val ny = p.y.coerceIn(yb.first, yb.last)
-    if (nx == p.x && ny == p.y) return
-    p.x = nx
+    if (p.x == 0 && ny == p.y) return
+    p.x = 0
     p.y = ny
     windowManager.updateViewLayout(view, p)
   }
@@ -511,6 +508,7 @@ class LyricManager @Inject constructor(
     val view = desktopLyricView ?: return
     val p = view.layoutParams as WindowManager.LayoutParams
     p.gravity = alignGravity()
+    p.x = 0
     val yb = desktopYBounds()
     p.y = y.coerceIn(yb.first, yb.last)
     windowManager.updateViewLayout(view, p)
@@ -536,7 +534,7 @@ class LyricManager @Inject constructor(
     val params = view.layoutParams as WindowManager.LayoutParams
     userDraggedX = false
     params.gravity = alignGravity()
-    params.x = if (currentLyricWidth() > 0) alignedOffsetX() else 0
+    params.x = 0
     val yb = desktopYBounds()
     params.y = params.y.coerceIn(yb.first, yb.last)
     windowManager.updateViewLayout(view, params)

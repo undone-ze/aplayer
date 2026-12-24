@@ -141,6 +141,29 @@ fun DesktopLyricOverlay(
     interactionTrigger++
   }
 
+  // 窗口宽度固定为整屏，歌词在窗口内部按对齐方式定位：
+  // 这样换句时只有 Compose 内部重排，窗口自身不再移动，彻底没有左右跳
+  val areaWidthPx = with(LocalDensity.current) {
+    (LocalConfiguration.current.screenWidthDp.dp - DESKTOP_LYRIC_SIDE_INSET * 2).toPx()
+  }
+  var lyricWidthPx by remember { mutableIntStateOf(0) }
+  // -1 表示"跟随对齐方式"，拖过之后就是用户自定的绝对左边位置
+  var dragLeftPx by remember { mutableIntStateOf(-1) }
+
+  LaunchedEffect(align) { dragLeftPx = -1 }
+
+  val alignedLeftPx = when (align) {
+    DesktopLyricPrefs.ALIGN_RIGHT -> (areaWidthPx - lyricWidthPx).coerceAtLeast(0f)
+    DesktopLyricPrefs.ALIGN_CENTER -> ((areaWidthPx - lyricWidthPx) / 2f).coerceAtLeast(0f)
+    else -> 0f
+  }
+  val maxLeftPx = (areaWidthPx - lyricWidthPx).coerceAtLeast(0f)
+  val currentLeftPx = if (dragLeftPx >= 0) {
+    dragLeftPx.toFloat().coerceIn(0f, maxLeftPx)
+  } else {
+    alignedLeftPx.coerceIn(0f, maxLeftPx)
+  }
+
   Column(
     modifier = Modifier
       .padding(vertical = WINDOW_VERTICAL_PADDING)
@@ -152,7 +175,7 @@ fun DesktopLyricOverlay(
     // 歌词、关闭按钮、控制面板叠在同一块区域：后两者盖在歌词上方，不额外占屏高
     Box(
       modifier = Modifier
-        .wrapContentWidth()
+        .fillMaxWidth()
         .padding(horizontal = DESKTOP_LYRIC_SIDE_INSET)
     ) {
       // 歌词本体（可上下左右拖动 / 点击唤出面板）
@@ -161,20 +184,22 @@ fun DesktopLyricOverlay(
       Box(
         modifier = Modifier
           .wrapContentWidth()
-          .align(
-            when (align) {
-              DesktopLyricPrefs.ALIGN_LEFT -> Alignment.TopStart
-              DesktopLyricPrefs.ALIGN_RIGHT -> Alignment.TopEnd
-              else -> Alignment.TopCenter
-            }
-          )
+          // 横向位置由对齐方式/拖动结果决定（窗口本身不再移动）：
+          // 右对齐钉住右边缘、居中钉住中心、左对齐钉住左边缘，换句只改另一侧
+          .offset { IntOffset(currentLeftPx.roundToInt(), 0) }
           .pointerInput(uiState.locked) {
             if (uiState.locked) return@pointerInput
             detectDragGestures(
-              onDragStart = { onDragStart() },
+              onDragStart = {
+                dragLeftPx = currentLeftPx.roundToInt()
+                onDragStart()
+              },
               onDrag = { change, dragAmount ->
                 change.consume()
-                onDrag(change, dragAmount.x, dragAmount.y)
+                // 横向位移在窗口内部消化，纵向交给窗口移动
+                val next = (dragLeftPx.toFloat() + dragAmount.x).coerceIn(0f, maxLeftPx)
+                dragLeftPx = next.roundToInt()
+                onDrag(change, 0f, dragAmount.y)
               },
               onDragEnd = { onDragEnd() }
             )
@@ -192,7 +217,10 @@ fun DesktopLyricOverlay(
               max = LocalConfiguration.current.screenWidthDp.dp -
                 DESKTOP_LYRIC_SIDE_INSET * 2
             )
-            .onSizeChanged { onLyricHeight(it.height) },
+            .onSizeChanged {
+              onLyricHeight(it.height)
+              if (it.width != lyricWidthPx) lyricWidthPx = it.width
+            },
           horizontalAlignment = Alignment.Start
         ) {
           DesktopLyricLines(
