@@ -72,7 +72,7 @@ fun LyricSingleLine(
         // 单行歌词不换行：整句比可视宽度长时先整体缩字号（最低 60%），
         // 让左/中/右对齐都能把整句完整放在屏幕内，而不是被屏幕左右边缘切掉。
         if (areaW > 0f && fontSize.value > 0f && layoutUnsung.size.width > areaW) {
-          val fit = (areaW / layoutUnsung.size.width.toFloat()).coerceIn(0.6f, 1f)
+          val fit = (areaW / layoutUnsung.size.width.toFloat()).coerceIn(0.5f, 1f)
           if (fit < 1f) {
             val fitted = (fontSize.value * fit).sp
             unsungStyle = unsungStyle.copy(fontSize = fitted)

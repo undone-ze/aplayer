@@ -45,6 +45,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -185,6 +186,12 @@ fun DesktopLyricOverlay(
       ) {
         Column(
           modifier = Modifier
+            // 歌词最大宽度锁在屏幕内（左右各留 SIDE_INSET），
+            // 否则超长句会把 WRAP_CONTENT 窗口撑得比屏幕还宽，右对齐时整行被右边缘切掉
+            .widthIn(
+              max = LocalConfiguration.current.screenWidthDp.dp -
+                DESKTOP_LYRIC_SIDE_INSET * 2
+            )
             .onSizeChanged { onLyricHeight(it.height) },
           horizontalAlignment = Alignment.Start
         ) {
