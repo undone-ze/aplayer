@@ -372,6 +372,9 @@ class LyricManager @Inject constructor(
             if (width > 0 && width != desktopLyricWidth) {
               desktopLyricWidth = width
               refreshDesktopPosition()
+              // 歌词换句后宽度变了：下一帧再按新宽度落一次位，
+              // 保证系统不会先用旧的 x 画一帧（那就是肉眼看到的"左右跳"）
+              desktopLyricView?.post { refreshDesktopPosition() }
             }
           },
           onLyricHeight = { height ->
@@ -513,10 +516,14 @@ class LyricManager @Inject constructor(
     windowManager.updateViewLayout(view, p)
   }
 
-  /** 窗口真实宽度：优先取视图实测值（已布局完成后的 px），其次用 Compose 上报值 */
+  /**
+   * 窗口宽度：优先用 Compose 上报的新宽度。
+   * onSizeChanged 回调里 View.width 还是布局前的旧值，用它算 x 会把窗口按上一句的宽度摆放，
+   * 于是每换一句歌词就整体挪一下（看起来就是左右跳）。
+   */
   private fun currentLyricWidth(): Int {
-    val viewWidth = desktopLyricView?.width ?: 0
-    return if (viewWidth > 0) viewWidth else desktopLyricWidth
+    if (desktopLyricWidth > 0) return desktopLyricWidth
+    return desktopLyricView?.width ?: 0
   }
 
   /**

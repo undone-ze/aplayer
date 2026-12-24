@@ -62,6 +62,11 @@ private data class RollbackEntry(
 
 private val ROLLBACK_ENTRIES = listOf(
   RollbackEntry(
+    "2.1.76", 21472,
+    "换句时歌词不再左右跳（按新宽度落位）",
+    "https://aka.doubaocdn.com/s/JWJoi7yrgt"
+  ),
+  RollbackEntry(
     "2.1.75", 21471,
     "桌面歌词长句不再出屏（宽度锁在屏幕内）",
     "https://aka.doubaocdn.com/s/2jc2PhCnHi"
