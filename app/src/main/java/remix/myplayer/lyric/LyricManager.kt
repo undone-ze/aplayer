@@ -3,8 +3,6 @@ package remix.myplayer.lyric
 import android.app.Activity
 import android.app.Service
 import android.content.Context
-import android.content.SharedPreferences
-import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.hardware.input.InputManager
 import android.os.Build
@@ -53,7 +51,6 @@ import remix.myplayer.ui.nav.MessageNotifier
 import remix.myplayer.ui.theme.ThemeController
 import remix.myplayer.ui.widget.lyric.DesktopLyricOverlay
 import remix.myplayer.ui.widget.lyric.DesktopLyricUiState
-import remix.myplayer.ui.widget.lyric.WINDOW_VERTICAL_PADDING
 import remix.myplayer.util.Util
 import timber.log.Timber
 import javax.inject.Inject
@@ -118,8 +115,7 @@ class LyricManager @Inject constructor(
     DesktopLyricUiState(
       false,
       desktopLyricPrefs.locked,
-      CurrentNextLyricsLine.SEARCHING,
-      desktopLyricPrefs.align
+      CurrentNextLyricsLine.SEARCHING
     )
   )
   val desktopUiState = _desktopUiState.asStateFlow()
@@ -219,9 +215,9 @@ class LyricManager @Inject constructor(
 
   @UiThread
   private fun ensureDesktopLyric() {
-    // 暂停时也要保留歌词（之前锁定时暂停会把悬浮窗整个移除，看起来就是"暂停后歌词消失"）
     val shouldShow =
-      isServiceAvailable && isNotifyShowing && isScreenOn && !isAppInForeground && isDesktopLyricEnabled
+      isServiceAvailable && isNotifyShowing && isScreenOn && !isAppInForeground && isDesktopLyricEnabled &&
+          (!isDesktopLyricLocked || isPlaying)
     if (shouldShow != (desktopLyricView != null)) {
       if (shouldShow) {
         createDesktopLyric()
@@ -254,15 +250,6 @@ class LyricManager @Inject constructor(
       ensureDesktopLyric()
     }
 
-  private val desktopLyricPrefListener =
-    SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-      if (key == "align") {
-        _desktopUiState.value = _desktopUiState.value.copy(align = desktopLyricPrefs.align)
-        // 改了对齐方式就以对齐为准，改完立刻归位
-        applyHorizontalAlign()
-      }
-    }
-
   @UiThread
   private fun createDesktopLyric() {
     check(desktopLyricView == null)
@@ -283,17 +270,11 @@ class LyricManager @Inject constructor(
       }
       format = PixelFormat.RGBA_8888
       gravity = Gravity.TOP
-      // 窗口固定整屏宽、x 恒为 0：横向定位全部交给 Compose 内部按对齐方式算，
-      // 换句时窗口不再重新布局，右/中/左对齐都不会左右跳
-      width = screenWidthPx()
+      width = ViewGroup.LayoutParams.MATCH_PARENT
       height = ViewGroup.LayoutParams.WRAP_CONTENT
       x = 0
       y = 0
-      // 允许窗口进到状态栏/导航栏区域，否则 y=0 其实是"状态栏下方"，
-      // 上边就永远差一截够不到屏幕顶
-      flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+      flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
       applyLockState(this, desktopLyricPrefs.locked)
     }
 
@@ -305,15 +286,9 @@ class LyricManager @Inject constructor(
     }
     overlayOwner = owner
 
-    desktopLyricPrefs.sp.registerOnSharedPreferenceChangeListener(desktopLyricPrefListener)
-
     var yPosition by desktopLyricPrefs.sp.delegate(
       "${DesktopLyricPrefs.Y_POSITION_PREFIX}${context.resources.configuration.orientation}",
       context.resources.displayMetrics.heightPixels shr 1
-    )
-    var xPosition by desktopLyricPrefs.sp.delegate(
-      "${DesktopLyricPrefs.X_POSITION_PREFIX}${context.resources.configuration.orientation}",
-      0
     )
     desktopLyricView = ComposeView(context).apply {
       setViewTreeLifecycleOwner(owner)
@@ -328,243 +303,28 @@ class LyricManager @Inject constructor(
           onLock = {
             isDesktopLyricLocked = !desktopLyricPrefs.locked
           },
-          onDragStart = {
-            // 以按下瞬间的窗口位置为基准做"绝对位移"，
-            // 不再依赖每次回读 layoutParams.y（部分 ROM 上回读的可能是旧值，
-            // 导致每一帧都从同一个旧位置加一点，看起来就是只能挪一点点）
-            val start = layoutParams as WindowManager.LayoutParams
-            dragStartX = start.x
-            dragStartY = start.y
-            dragAccumX = 0f
-            dragAccumY = 0f
-          },
-          onDrag = { _, dx, dy ->
-            // 纵向自由拖，横向也能拖（水平位移按屏幕内可移动范围截断）
-            if (dx.absoluteValue >= touchSlop || dy.absoluteValue >= touchSlop) {
-              dragAccumX += dx
-              dragAccumY += dy
-              // x 是在当前重力坐标系里的偏移：右对齐/居中时，手指右移对应的偏移是负/正不同
-              val sign = horizontalDragSign()
-              val wantX = dragStartX + (dragAccumX * sign).roundToInt()
-              val wantY = dragStartY + dragAccumY.roundToInt()
-              val xb = desktopXBounds()
-              val clampedX = wantX.coerceIn(xb.first, xb.last)
-              val yb = desktopYBounds()
-              val clampedY = wantY.coerceIn(yb.first, yb.last)
-              // 撞到边界时把累积量一起收回来：否则手指已经多拖出去一大段，
-              // 往回拖要先"抵消"这段无效距离，表现就是拖到底之后拉不回来。
-              if (clampedX != wantX) {
-                dragAccumX = (clampedX - dragStartX).toFloat() * sign
-              }
-              if (clampedY != wantY) {
-                dragAccumY = (clampedY - dragStartY).toFloat()
-              }
-              updateDesktopPosition(clampedX, clampedY)
+          onDrag = { change, amount ->
+            // 更新坐标
+            if (amount.absoluteValue < touchSlop) {
+              return@DesktopLyricOverlay
             }
+            updateDesktopPosition((layoutParams as WindowManager.LayoutParams).y + amount.roundToInt())
           },
           onDragEnd = {
-            val end = layoutParams as WindowManager.LayoutParams
-            yPosition = end.y
-            xPosition = end.x
-            userDraggedX = true
-            // 位置就留在重力坐标系里：换句变宽变窄时锚点仍是同一条边，不会左右跳
-          },
-          onWidth = { width ->
-            if (width > 0 && width != desktopLyricWidth) {
-              desktopLyricWidth = width
-              refreshDesktopPosition()
-              // 歌词换句后宽度变了：下一帧再按新宽度落一次位，
-              // 保证系统不会先用旧的 x 画一帧（那就是肉眼看到的"左右跳"）
-              desktopLyricView?.post { refreshDesktopPosition() }
-            }
-          },
-          onLyricHeight = { height ->
-            if (height > 0 && height != lyricContentHeight) {
-              lyricContentHeight = height
-              // 歌词换行变高/变矮后重新落一次位置，避免窗口留在屏幕外
-              refreshDesktopPosition()
-            }
-          },
-          onWindowHeight = { height ->
-            if (height > 0 && height != windowContentHeight) {
-              windowContentHeight = height
-              // 控制面板展开会让窗口变高：顺手往上收一点，面板才不会掉到屏幕外
-              refreshDesktopPosition()
-            }
+            // 保存坐标
+            yPosition = (layoutParams as WindowManager.LayoutParams).y
           })
       }
     }
     windowManager.addView(desktopLyricView, param)
 
-    // 初始按对齐方式落位（垂直位置沿用上次拖动结果）
-    applyVerticalPosition(yPosition)
-    applyHorizontalAlign()
+    updateDesktopPosition(yPosition)
   }
 
-  /** 歌词本体（不含弹出的控制面板）的高度，用于计算纵向可移动范围 */
-  private var lyricContentHeight = 0
-
-  /** 整个悬浮窗内容（含弹出的控制面板）的高度 */
-  private var windowContentHeight = 0
-
-  private var dragStartX = 0
-  private var dragStartY = 0
-  private var dragAccumX = 0f
-  private var dragAccumY = 0f
-
-  /** 桌面歌词窗口实测宽度（px），用于按对齐方式定位 */
-  private var desktopLyricWidth = 0
-
-  /**
-   * 纵向可移动范围。
-   * 上边：贴屏幕顶（0）。
-   * 下边：允许把歌词往下拖到只剩 [MIN_VISIBLE_LYRIC_HEIGHT_DP] 的高度还留在屏幕内，
-   * 比"整块必须完整可见"更靠下，但始终留一条能摸到的抓手，
-   * 配合拖动累积量的收敛（见 onDrag），不会出现拖下去拉不回来的情况。
-   */
-  private fun desktopYBounds(): IntRange {
-    val screenHeight = screenHeightPx()
-    // 窗口里歌词上方还有一段留白，算边界必须把它扣掉：
-    // 否则 y=0 时歌词其实已经在屏幕顶下方 16dp，拖到底时又有一截留白顶掉了"可见高度"，
-    // 表现就是上边够不到顶、下边比预期更早拖不动。
-    val paddingTop = dpToPx(WINDOW_VERTICAL_PADDING.value.toInt())
-    // 用"窗口内容高度"（歌词 + 可能展开的控制面板）计算下边界：
-    // 拖到底时要求歌词/面板的下沿仍在屏幕内，不再允许留一条只在屏幕外的残渣
-    val content = when {
-      windowContentHeight > 0 -> (windowContentHeight - paddingTop * 2).coerceAtLeast(1)
-      lyricContentHeight > 0 -> lyricContentHeight
-      else -> dpToPx(MIN_VISIBLE_LYRIC_HEIGHT_DP)
-    }
-    // 上界 0：窗口整体留在屏幕内，歌词不会被屏幕顶边切掉（之前允许 -paddingTop，顶部字会被裁）
-    // 下界：歌词底边到屏幕底为止，不再压出去
-    val maxY = (screenHeight - paddingTop - content).coerceAtLeast(0)
-    return 0..maxY
-  }
-
-  private fun updateDesktopPosition(x: Int, y: Int) {
-    val view = desktopLyricView ?: return
-    val params = view.layoutParams as WindowManager.LayoutParams
-    // 重力始终和对齐方式一致，x 是该重力下的偏移量，
-    // 这样换句变宽变窄时锚点不变，不会左右跳
-    params.gravity = alignGravity()
-    // 纵向边界统一由 desktopYBounds() 决定，见其注释
-    val yb = desktopYBounds()
-    params.y = y.coerceIn(yb.first, yb.last)
-    // 横向：窗口固定贴屏幕左侧，横向位置由 Compose 内部按对齐/拖动结果决定
-    params.x = 0
-    windowManager.updateViewLayout(view, params)
-  }
-
-  /**
-   * 横向可移动范围：窗口 x 是屏幕左边缘起算的绝对坐标，永远 0..maxX，
-   * 不受重力坐标系影响（统一用 TOP|LEFT，避免部分 ROM 上改重力后不重新贴边）。
-   */
-  private fun desktopXBounds(): IntRange {
-    // 横向不再按对齐方式分区限制：整屏范围内自由拖动（0 = 屏幕最左）
-    val w = currentLyricWidth().coerceAtLeast(0)
-    val screen = screenWidthPx()
-    val maxX = (screen - w).coerceAtLeast(0)
-    return 0..maxX
-  }
-
-  /** 手指水平位移换算成窗口 x 的符号：x 是屏幕左边缘起算的绝对坐标，向右是正 */
-  private fun horizontalDragSign(): Float = 1f
-
-  /** 是否被用户手动拖过横向位置；拖过就不再按对齐方式自动回位 */
-  private var userDraggedX = false
-
-  /** 当前对齐方式下窗口应有的绝对 x（屏幕左边缘起算） */
-  private fun alignedOffsetX(): Int {
-    val width = currentLyricWidth()
-    if (width <= 0) return 0
-    val screen = screenWidthPx()
-    val raw = when (desktopLyricPrefs.align) {
-      DesktopLyricPrefs.ALIGN_RIGHT -> screen - width
-      DesktopLyricPrefs.ALIGN_CENTER -> (screen - width) / 2
-      else -> 0
-    }
-    val b = desktopXBounds()
-    return raw.coerceIn(b.first, b.last)
-  }
-
-  /**
-   * 尺寸变化后只把偏移夹回合法范围，不动锚点：
-   * 右对齐锚在右边、居中锚在中线，歌词变长变短都不会左右跳。
-   */
-  private fun refreshDesktopPosition() {
-    val view = desktopLyricView ?: return
-    val p = view.layoutParams as WindowManager.LayoutParams
-    p.gravity = alignGravity()
-    val yb = desktopYBounds()
-    val ny = p.y.coerceIn(yb.first, yb.last)
-    if (p.x == 0 && ny == p.y) return
-    p.x = 0
-    p.y = ny
-    windowManager.updateViewLayout(view, p)
-  }
-
-  /** 只落纵向位置（横向交给对齐方式） */
-  private fun applyVerticalPosition(y: Int) {
-    val view = desktopLyricView ?: return
-    val p = view.layoutParams as WindowManager.LayoutParams
-    p.gravity = alignGravity()
-    p.x = 0
-    val yb = desktopYBounds()
-    p.y = y.coerceIn(yb.first, yb.last)
-    windowManager.updateViewLayout(view, p)
-  }
-
-  /**
-   * 窗口宽度：优先用 Compose 上报的新宽度。
-   * onSizeChanged 回调里 View.width 还是布局前的旧值，用它算 x 会把窗口按上一句的宽度摆放，
-   * 于是每换一句歌词就整体挪一下（看起来就是左右跳）。
-   */
-  private fun currentLyricWidth(): Int {
-    if (desktopLyricWidth > 0) return desktopLyricWidth
-    return desktopLyricView?.width ?: 0
-  }
-
-  /**
-   * 水平对齐交给 WindowManager 的重力：
-   * 窗口宽度随歌词长短自适应，自己算 x 会因为测量时机不同算出界（右对齐被顶出屏幕），
-   * 用 gravity 贴边/居中时，无论宽度怎么变都不会跑出屏幕。
-   */
-  private fun applyHorizontalAlign() {
-    val view = desktopLyricView ?: return
-    val params = view.layoutParams as WindowManager.LayoutParams
-    userDraggedX = false
-    params.gravity = alignGravity()
-    params.x = 0
-    val yb = desktopYBounds()
-    params.y = params.y.coerceIn(yb.first, yb.last)
-    windowManager.updateViewLayout(view, params)
-  }
-
-  /** 对齐方式对应的窗口重力 */
-  private fun alignGravity(): Int = Gravity.TOP or Gravity.LEFT
-
-  private fun dpToPx(dp: Int): Int =
-    (dp * context.resources.displayMetrics.density).toInt()
-
-  private fun screenHeightPx(): Int {
-    // 优先用真实屏幕边界（含状态栏/导航栏），否则上边会永远差一截拖不到
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-      return windowManager.currentWindowMetrics.bounds.height()
-    }
-    val metrics = context.resources.displayMetrics
-    val w = metrics.widthPixels
-    val h = metrics.heightPixels
-    return if (context.resources.configuration.orientation ==
-      Configuration.ORIENTATION_LANDSCAPE
-    ) minOf(w, h) else maxOf(w, h)
-  }
-
-  private fun screenWidthPx(): Int {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-      return windowManager.currentWindowMetrics.bounds.width()
-    }
-    val metrics = context.resources.displayMetrics
-    return metrics.widthPixels
+  private fun updateDesktopPosition(newPos: Int) {
+    val params = desktopLyricView?.layoutParams as WindowManager.LayoutParams
+    params.y = newPos
+    windowManager.updateViewLayout(desktopLyricView, params)
   }
 
   private fun applyLockState(params: WindowManager.LayoutParams, locked: Boolean) {
@@ -588,8 +348,6 @@ class LyricManager @Inject constructor(
 
     overlayOwner?.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
     overlayOwner = null
-
-    desktopLyricPrefs.sp.unregisterOnSharedPreferenceChangeListener(desktopLyricPrefListener)
 
     check(desktopLyricView != null)
     windowManager.removeView(desktopLyricView)
@@ -632,7 +390,6 @@ class LyricManager @Inject constructor(
     )
   }
 
-  /** 供界面订阅完整歌词列表（例如锁屏「全部」歌词视图） */
   private val _lyricsFlow = MutableStateFlow<List<LyricLine>?>(null)
   val lyricsFlow: StateFlow<List<LyricLine>?> = _lyricsFlow.asStateFlow()
 
@@ -663,24 +420,12 @@ class LyricManager @Inject constructor(
     }
   var offset: Long = 0
     @UiThread set(value) {
-      if (field == value) {
-        return
-      }
       field = value
-      // 立刻重算当前行，点击后歌词马上落到新位置
       launch(Dispatchers.IO) {
         updateProgress()
-      }
-      // 写盘防抖：连点 ±0.1s 没必要每次都落盘，攒到最后一次再存
-      saveOffsetJob?.cancel()
-      val song = MusicStateSource.currentPlaybackUiState.song
-      saveOffsetJob = launch(Dispatchers.IO) {
-        delay(300)
-        lyricSearcher.saveOffset(song, value)
+        lyricSearcher.saveOffset(MusicStateSource.currentPlaybackUiState.song, value)
       }
     }
-
-  private var saveOffsetJob: Job? = null
   // For status bar lyrics
   private var currentLyricsLine: String = ""
     set(value) {
@@ -744,10 +489,9 @@ class LyricManager @Inject constructor(
   }
 
   fun clearCache(song: Song) {
-    // 同步删除：切换歌词源时紧接着就要重新搜索，
-    // 异步删会和下一次读取缓存产生竞态（删之前就读到了旧歌词）
-    runCatching { lyricSearcher.clearCache(song) }
-      .onFailure { Timber.w(it, "Failed to clear lyric cache") }
+    launch(Dispatchers.IO) {
+      lyricSearcher.clearCache(song)
+    }
   }
 
   fun clearAllCache(includePersistent: Boolean = false) {
@@ -759,10 +503,6 @@ class LyricManager @Inject constructor(
   companion object {
 
     private const val TAG = "LyricsManager"
-
-    /** 计算纵向可移动上限时，假定歌词至少要有这么高留在屏幕内 */
-    private const val MIN_VISIBLE_LYRIC_HEIGHT_DP = 40
-
 
     /**
      * 计算当前行的播放进度：普通歌词返回 0~1，逐字歌词返回 0~words.size

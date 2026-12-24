@@ -97,7 +97,6 @@ fun DesktopLyricLogic() {
   }
 
   // 歌词对齐方式：左 / 居中 / 右，改完即时生效到悬浮窗
-  AlignPreference(settingVM)
 
   // 处理悬浮窗权限授予后的逻辑
   DisposableEffect(lifecycleOwner) {
@@ -121,73 +120,6 @@ fun DesktopLyricLogic() {
   }
 }
 
-/**
- * 桌面歌词对齐方式选择：左 / 居中 / 右
- */
-@Composable
-private fun AlignPreference(settingVM: SettingViewModel) {
-  val prefs = settingVM.desktopLyricPrefs
-  var align by remember { mutableIntStateOf(prefs.align) }
-  var showDialog by remember { mutableStateOf(false) }
-
-  NormalPreference(
-    title = stringResource(R.string.desktop_lyric_align),
-    content = stringResource(alignLabel(align))
-  ) { showDialog = true }
-
-  if (showDialog) {
-    AlertDialog(
-      onDismissRequest = { showDialog = false },
-      containerColor = LocalTheme.current.dialogBackground,
-      title = {
-        Text(
-          text = stringResource(R.string.desktop_lyric_align),
-          color = LocalTheme.current.textPrimary
-        )
-      },
-      text = {
-        Column {
-          listOf(
-            DesktopLyricPrefs.ALIGN_LEFT,
-            DesktopLyricPrefs.ALIGN_CENTER,
-            DesktopLyricPrefs.ALIGN_RIGHT
-          ).forEach { option ->
-            Row(
-              modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
-                .clickable {
-                  align = option
-                  prefs.align = option
-                  showDialog = false
-                }
-                .padding(horizontal = 8.dp, vertical = 12.dp),
-              verticalAlignment = Alignment.CenterVertically
-            ) {
-              RadioButton(selected = align == option, onClick = null)
-              Spacer(Modifier.width(8.dp))
-              Text(
-                text = stringResource(alignLabel(option)),
-                color = LocalTheme.current.textPrimary
-              )
-            }
-          }
-        }
-      },
-      confirmButton = {
-        TextButton(onClick = { showDialog = false }) {
-          Text(stringResource(R.string.cancel), color = LocalTheme.current.primary)
-        }
-      }
-    )
-  }
-}
-
-private fun alignLabel(align: Int): Int = when (align) {
-  DesktopLyricPrefs.ALIGN_LEFT -> R.string.desktop_lyric_align_left
-  DesktopLyricPrefs.ALIGN_RIGHT -> R.string.desktop_lyric_align_right
-  else -> R.string.desktop_lyric_align_center
-}
 
 /**
  * 桌面歌词UI状态
